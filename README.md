@@ -1,5 +1,7 @@
 # 🦫 KapiSimGraph
 
+🌐 **Opis, zrzuty ekranu i wskazówki dla nauczycieli:** [KapiSimGraph na CappySoft.pl](https://cappysoft.pl/2026/12/18/kapisimgraph/)
+
 **Grafy i automaty z symulacją, w przeglądarce.** Rysujesz graf myszą, wybierasz algorytm i oglądasz krok po kroku, jak działa. Przy każdym kroku widać kolory na rysunku, podświetlony wiersz pseudokodu i zawartość kolejki, stosu albo tablicy odległości. W drugim trybie budujesz automaty skończone i maszyny Turinga i sprawdzasz, jak czytają słowa.
 
 Program jest pomyślany dla uczniów (algorytmika, matura z informatyki, olimpiady) i nauczycieli. Działa bez instalacji i bez internetu. Jest podpięty do kursu **KapiPasta – Algorytmy**.
