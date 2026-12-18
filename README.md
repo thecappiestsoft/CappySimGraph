@@ -65,7 +65,7 @@ Każdy krok ma opis słowny, podświetlony wiersz pseudokodu, stan struktur dany
   - automat z kawą.
 - Maszyny Turinga: +1 w systemie dwójkowym, palindromy.
 
-Adres `index.html?template=cities&run=1` otwiera przykład i od razu uruchamia jego algorytm. Z `&embed=1` ukrywa przyciski plików (wersja do osadzania w kursie).
+Adres `index.html?template=cities&run=1` otwiera przykład i od razu uruchamia jego algorytm (`&algo=prim&src=A&dst=F` wybiera algorytm i wierzchołki; parametry można też podać po `#`). Z `&embed=1` program działa w trybie osadzonym w kursie KapiPasta – Algorytmy: nie zapisuje projektu ani listy ostatnich, a Esc zamyka okno laboratorium.
 
 ## Zapis, eksport, import i druk
 
