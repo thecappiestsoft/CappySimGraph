@@ -91,7 +91,7 @@ function keys(ev) {
   if (ctrl) { if (K === 's') { ev.preventDefault(); KG.app.save(ev.shiftKey); } else if (K === 'o') { ev.preventDefault(); KG.app.open(); } else if (K === 'p') { ev.preventDefault(); KG.ui.printDlg(); } else if (K === 'e') { ev.preventDefault(); KG.ui.exportDlg(); } else if (K === 'z') { ev.preventDefault(); ev.shiftKey ? KG.ui.redo() : KG.ui.undo(); } else if (K === 'y') { ev.preventDefault(); KG.ui.redo(); } else if (K === 'c') { ev.preventDefault(); ED.copy(); } else if (K === 'x') { ev.preventDefault(); ED.copy(true); } else if (K === 'v') { ev.preventDefault(); ED.paste(); } else if (K === 'a') { ev.preventDefault(); ED.select(KG.P.nodes.map(n => n.id)); } else if (K === '0') { ev.preventDefault(); ED.fit(); } return; }
   if (k === ' ' && !ev.repeat) { space = true; $('#stage').classList.add('panning'); ev.preventDefault(); return; }
   if (k === 'Delete' || k === 'Backspace') { ev.preventDefault(); ED.del(); }
-  else if (k === 'Escape') { if (KG.ui.pick) KG.ui.picked(null); ED.select([]); ED.setTool('select'); }
+  else if (k === 'Escape') { const idle = !ED.sel.size && !KG.ui.pick && ED.tool === 'select'; if (KG.ui.pick) KG.ui.picked(null); ED.select([]); ED.setTool('select'); if (idle && document.body.classList.contains('embed') && parent !== window) parent.postMessage({ kapilab: 'close' }, '*'); } // w kursie: Esc bez zaznaczenia zamyka okno laboratorium
   else if (K === 'v') ED.setTool('select'); else if (K === 'n') ED.setTool('node'); else if (K === 'e') ED.setTool('edge'); else if (K === 'd') ED.setTool('del');
   else if (k === 'F2' && ED.sel.size === 1) { const id = [...ED.sel][0]; KG.node(id) ? ED.editNode(id) : ED.editEdge(id); }
   else if (k === 'F1') { ev.preventDefault(); KG.ui.help(); }
