@@ -11,6 +11,7 @@ KG.styleOf = (o = {}) => {
 /* kolory stanów z animacji algorytmu */
 const NODE = { cur: ['#fbbf24', '#b45309'], queue: ['#bfdbfe', '#2563eb'], seen: ['#e0e7ff', '#6366f1'], done: ['#bbf7d0', '#15803d'], path: ['#fde68a', '#b45309'], reject: ['#fecaca', '#dc2626'], active: ['#fde047', '#a16207'], accept: ['#86efac', '#15803d'], dead: ['#e5e7eb', '#9ca3af'] };
 const EDGE = { tree: ['#16a34a', 4], cur: ['#f59e0b', 4.5], reject: ['#ef4444', 2.5, '6 5'], path: ['#eab308', 6], back: ['#a855f7', 2.5, '6 4'], cand: ['#3b82f6', 3.5], mst: ['#16a34a', 5], used: ['#f59e0b', 4], flow: ['#2563eb', 3.5], cut: ['#dc2626', 3, '3 4'], dim: ['#cbd5e1', 1.4] };
+for (const T of [NODE, EDGE]) Object.setPrototypeOf(T, null); // nieznany stan (np. „constructor”) nie trafia na pola wbudowane
 const MONO_E = { tree: [3.2], cur: [4.5], reject: [1.4, '2 4'], path: [5.5], back: [2, '7 4'], cand: [3, '1 3'], mst: [4], used: [4], flow: [3], cut: [2.5, '3 4'], dim: [1, '1 4'] };
 
 /* ---------- geometria krawędzi ---------- */
@@ -29,7 +30,7 @@ KG.edgeGeom = (e, P = KG.P) => {
   return { d, end: p2, dir: dir2, lbl, k };
 };
 const arrow = (end, dir, col, w) => { const L = Math.hypot(...dir) || 1, ux = dir[0] / L, uy = dir[1] / L; const s = 9 + w; const bx = end[0] - ux * s, by = end[1] - uy * s; return `<path d="M${F(end[0] + ux * 2)} ${F(end[1] + uy * 2)}L${F(bx - uy * s * 0.5)} ${F(by + ux * s * 0.5)}L${F(bx + uy * s * 0.5)} ${F(by - ux * s * 0.5)}Z" fill="${col}"/>`; };
-const lblBox = (x, y, text, S, o = {}) => { const L = String(text).split('\n'); const w = Math.max(...L.map(l => KG.measure(l, 13, true))) + 10, h = L.length * 16 + 4; return `<g class="elbl"${o.id ? ` data-el="${o.id}"` : ''}><rect x="${F(x - w / 2)}" y="${F(y - h / 2)}" width="${F(w)}" height="${h}" rx="6" fill="${o.bg || S.lblBg}" stroke="${o.stroke || (S.mono ? '#000' : S.dark ? '#334155' : '#e2e8f0')}"/>${L.map((l, i) => `<text x="${F(x)}" y="${F(y - h / 2 + 14 + i * 16)}" font-size="13" font-weight="700" text-anchor="middle" fill="${o.fill || S.ink}" font-family="${esc(KG.MONO)}">${esc(l)}</text>`).join('')}</g>`; };
+const lblBox = (x, y, text, S, o = {}) => { const L = String(text).split('\n'); const w = Math.max(...L.map(l => KG.measure(l, 13, true))) + 10, h = L.length * 16 + 4; return `<g class="elbl"${o.id ? ` data-el="${esc(o.id)}"` : ''}><rect x="${F(x - w / 2)}" y="${F(y - h / 2)}" width="${F(w)}" height="${h}" rx="6" fill="${o.bg || S.lblBg}" stroke="${o.stroke || (S.mono ? '#000' : S.dark ? '#334155' : '#e2e8f0')}"/>${L.map((l, i) => `<text x="${F(x)}" y="${F(y - h / 2 + 14 + i * 16)}" font-size="13" font-weight="700" text-anchor="middle" fill="${o.fill || S.ink}" font-family="${esc(KG.MONO)}">${esc(l)}</text>`).join('')}</g>`; };
 
 /** cały graf / automat; o.frame – stan z animacji algorytmu, o.ed – edytor (pola do łapania), o.sel – zaznaczone */
 KG.drawAll = (S, o = {}) => {
@@ -37,8 +38,8 @@ KG.drawAll = (S, o = {}) => {
   for (const e of P.edges) {
     const g = KG.edgeGeom(e); if (!g) continue; const st = fe[e.id]; const sel = o.sel && o.sel.has(e.id);
     let col = S.edge, w = 2.2, dash = '';
-    if (st && EDGE[st]) { if (S.mono) { [w, dash] = [MONO_E[st][0], MONO_E[st][1] || '']; col = '#000'; } else [col, w, dash] = [EDGE[st][0], EDGE[st][1], EDGE[st][2] || '']; }
-    edges += `<g class="kg-e${sel ? ' sel' : ''}" data-e="${e.id}">${o.ed ? `<path d="${g.d}" stroke="transparent" stroke-width="14" fill="none"/>` : ''}${sel ? `<path d="${g.d}" stroke="#a855f7" stroke-width="${w + 6}" opacity=".35" fill="none" stroke-linecap="round"/>` : ''}<path d="${g.d}" stroke="${col}" stroke-width="${w}" fill="none"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>${P.directed ? arrow(g.end, g.dir, col, Math.min(w, 4)) : ''}</g>`;
+    if (EDGE[st]) { if (S.mono) { [w, dash] = [MONO_E[st][0], MONO_E[st][1] || '']; col = '#000'; } else [col, w, dash] = [EDGE[st][0], EDGE[st][1], EDGE[st][2] || '']; }
+    edges += `<g class="kg-e${sel ? ' sel' : ''}" data-e="${esc(e.id)}">${o.ed ? `<path d="${g.d}" stroke="transparent" stroke-width="14" fill="none"/>` : ''}${sel ? `<path d="${g.d}" stroke="#a855f7" stroke-width="${w + 6}" opacity=".35" fill="none" stroke-linecap="round"/>` : ''}<path d="${g.d}" stroke="${col}" stroke-width="${w}" fill="none"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>${P.directed ? arrow(g.end, g.dir, col, Math.min(w, 4)) : ''}</g>`;
     const txt = fl[e.id] != null ? fl[e.id] : KG.wLabel(e); if (txt !== '') labels += lblBox(g.lbl[0], g.lbl[1], KG.isTM() ? String(txt).split(/\s*\|\s*/).join('\n') : txt, S, { id: e.id, fill: st && !S.mono && EDGE[st] ? EDGE[st][0] : undefined, stroke: st && !S.mono && EDGE[st] ? EDGE[st][0] : undefined });
   }
   const r = R();
@@ -46,14 +47,14 @@ KG.drawAll = (S, o = {}) => {
     const st = fn[nd.id]; let fill = S.node, stroke = S.ink, sw = 2.2;
     if (typeof st === 'number') { fill = S.mono ? '#fff' : PAL[st % PAL.length]; stroke = S.mono ? '#000' : KG.mix(PAL[st % PAL.length], '#000000', 0.3); }
     else if (st && NODE[st]) { if (S.mono) { fill = st === 'cur' || st === 'active' ? '#d4d4d4' : st === 'done' || st === 'accept' ? '#efefef' : '#fff'; sw = st === 'cur' || st === 'active' || st === 'path' ? 4 : 2.6; } else [fill, stroke] = NODE[st]; }
-    const sel = o.sel && o.sel.has(nd.id); const x = nd.x, y = nd.y;
-    let s = `<g class="kg-n${sel ? ' sel' : ''}" data-n="${nd.id}">`;
+    const sel = o.sel && o.sel.has(nd.id); const x = +nd.x || 0, y = +nd.y || 0;
+    let s = `<g class="kg-n${sel ? ' sel' : ''}" data-n="${esc(nd.id)}">`;
     if (sel) s += `<circle cx="${x}" cy="${y}" r="${r + 7}" fill="none" stroke="#a855f7" stroke-width="3" stroke-dasharray="5 4"/>`;
     if (KG.isAuto() && nd.start) s += `<path d="M${x - r - 34} ${y}H${x - r - 3}" stroke="${S.ink}" stroke-width="2.2"/>${arrow([x - r - 1, y], [1, 0], S.ink, 2)}`;
     s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
     if (KG.isAuto() && nd.accept) s += `<circle cx="${x}" cy="${y}" r="${r - 5}" fill="none" stroke="${stroke}" stroke-width="1.8"/>`;
     if (typeof st === 'number' && S.mono) s += `<text x="${x}" y="${y + r + 14}" font-size="11" text-anchor="middle" fill="#000">k${st + 1}</text>`;
-    const lab = nd.label; const fs = lab.length > 4 ? 10.5 : lab.length > 2 ? 12.5 : 15;
+    const lab = String(nd.label); const fs = lab.length > 4 ? 10.5 : lab.length > 2 ? 12.5 : 15;
     s += `<text x="${x}" y="${y + fs * 0.36}" font-size="${fs}" font-weight="800" text-anchor="middle" fill="${typeof st === 'number' && !S.mono ? '#fff' : S.mono ? '#000' : st && NODE[st] ? '#1e293b' : S.ink}" font-family="${esc(KG.FONT)}">${esc(lab)}</text>`;
     if (fb[nd.id] != null && fb[nd.id] !== '') { const b = String(fb[nd.id]); const bw = Math.max(20, KG.measure(b, 12, true) + 10); s += `<g><rect x="${F(x + r - 8)}" y="${F(y - r - 14)}" width="${F(bw)}" height="20" rx="10" fill="${S.mono ? '#fff' : '#1e293b'}" stroke="${S.mono ? '#000' : '#fff'}" stroke-width="1.5"/><text x="${F(x + r - 8 + bw / 2)}" y="${F(y - r)}" font-size="12" font-weight="800" text-anchor="middle" fill="${S.mono ? '#000' : '#fde047'}" font-family="${esc(KG.MONO)}">${esc(b)}</text></g>`; }
     if (o.ed) s += `<circle class="hit" cx="${x}" cy="${y}" r="${r + 4}" fill="transparent"/>`;

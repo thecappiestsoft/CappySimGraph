@@ -69,7 +69,7 @@ function move(ev) {
   if (!D) return; const w = ED.toWorld(ev.clientX, ev.clientY);
   if (D.k === 'pan') { const v = view(); v.x = D.vx + ev.clientX - D.sx; v.y = D.vy + ev.clientY - D.sy; applyView(); return; }
   if (D.k === 'move') { const dx = w.x - D.sx, dy = w.y - D.sy; if (!D.moved && Math.hypot(dx, dy) < 3) return; if (!D.moved) { D.moved = true; KG.pushHist(); } const snap = !ev.altKey && KG.prefs.snap !== false; D.start.forEach(([m, x, y]) => { m.x = snap ? Math.round((x + dx) / 12) * 12 : Math.round(x + dx); m.y = snap ? Math.round((y + dy) / 12) * 12 : Math.round(y + dy); }); KG.render(); return; }
-  if (D.k === 'edge') { const tg = nodeAt(w.x, w.y); D.to = tg; const a = D.from; const bx = tg ? tg.x : w.x, by = tg ? tg.y : w.y; $('#over').innerHTML = `<line x1="${a.x}" y1="${a.y}" x2="${bx}" y2="${by}" class="eprev${tg ? ' ok' : ''}"/>${tg ? `<circle cx="${tg.x}" cy="${tg.y}" r="${KG.R + 5}" class="ntarget"/>` : `<circle cx="${w.x}" cy="${w.y}" r="${KG.R}" class="nghost"/>`}`; return; }
+  if (D.k === 'edge') { const tg = nodeAt(w.x, w.y); D.to = tg; const pt = n => ({ x: +n.x || 0, y: +n.y || 0 }), a = pt(D.from), b = pt(tg || w); $('#over').innerHTML = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="eprev${tg ? ' ok' : ''}"/>${tg ? `<circle cx="${b.x}" cy="${b.y}" r="${KG.R + 5}" class="ntarget"/>` : `<circle cx="${b.x}" cy="${b.y}" r="${KG.R}" class="nghost"/>`}`; return; }
   if (D.k === 'rub') { const x = Math.min(D.x0, w.x), y = Math.min(D.y0, w.y), W = Math.abs(w.x - D.x0), H = Math.abs(w.y - D.y0); D.r = { x, y, w: W, h: H }; $('#over').innerHTML = `<rect class="rub" x="${x}" y="${y}" width="${W}" height="${H}"/>`; }
 }
 function up(ev) {
