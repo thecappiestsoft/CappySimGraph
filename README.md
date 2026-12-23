@@ -100,6 +100,7 @@ Adres `index.html?template=cities&run=1` otwiera przykład i od razu uruchamia j
 
 Czysty JavaScript bez bibliotek i bez kroku budowania.
 
+- `js/kapi-office.js`: wspólny moduł KapiOffice (DOCX, PDF, PPTX, XLSX, ZIP, BMP, druk), podłączony w `js/office.js`; nie zmieniać w aplikacji
 - `js/model.js`: projekt (graf albo automat), sąsiedztwo, historia
 - `js/render.js`: rysowanie wierzchołków, stanów, krawędzi prostych, łukowych i pętli, stany algorytmu, SVG
 - `js/algos.js`: 14 algorytmów jako listy klatek (pseudokod, kolory, struktury danych)
