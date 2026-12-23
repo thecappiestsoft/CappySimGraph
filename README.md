@@ -118,6 +118,7 @@ Czysty JavaScript bez bibliotek i bez kroku budowania.
   - druk czarno-biały;
   - eksporty i importy w obie strony;
   - LibreOffice
+- `tools/safe-test.js`: spreparowany plik, import, autozapis, ustawienia i adres niczego nie uruchamiają w aplikacji ani w eksportach, a zwykłe pliki otwierają się bez zmian (`node tools/safe-test.js`, bez bibliotek, potrzebny Chrome lub Edge)
 - `tools/bundle.js`: wersja w jednym pliku `dist/KapiSimGraph.html`
 
 ```

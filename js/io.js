@@ -6,7 +6,12 @@ const { t, esc, xesc, download, safeName, readFileAs } = KG;
 const IO = KG.io = {}; const O = () => KG.office; const AU = () => KG.au;
 
 /* ============ tekst: lista krawędzi, macierz ============ */
-const q = s => (/\s/.test(s) ? '"' + s + '"' : s);
+const one = s => String(s).replace(/[\r\n]+/g, ' ');
+const q = s => { s = one(s); return /\s/.test(s) ? '"' + s + '"' : s; };
+/** napis w cudzysłowie dla formatu DOT */
+const dq = s => '"' + one(s).replace(/\\/g, '\\\\').replace(/"/g, "'") + '"';
+/** tekst w Markdown: bez znaczników HTML i bez rozbijania tabeli */
+const md = s => one(s).replace(/&(?=#|\w)/g, '&amp;').replace(/</g, '&lt;').replace(/\]\(/g, ']\\(').replace(/\|/g, '\\|');
 IO.toEdgeList = (P = KG.P) => { const lab = id => P.nodes.find(n => n.id === id).label; const arr = P.directed ? ' -> ' : ' '; const L = P.edges.map(e => q(lab(e.a)) + arr + q(lab(e.b)) + (P.weighted ? ' ' + e.w : '')); const used = new Set(P.edges.flatMap(e => [e.a, e.b])); P.nodes.filter(n => !used.has(n.id)).forEach(n => L.push(q(n.label))); return L.join('\n'); };
 IO.toMatrixText = (sep = '\t') => { const N = KG.sorted(); const ix = new Map(N.map((n, i) => [n.id, i])); const M = N.map(() => N.map(() => 0)); for (const e of KG.P.edges) { const v = KG.P.weighted ? e.w : 1; M[ix.get(e.a)][ix.get(e.b)] = v; if (!KG.P.directed) M[ix.get(e.b)][ix.get(e.a)] = v; } return ['', ...N.map(n => n.label)].join(sep) + '\n' + N.map((n, i) => [n.label, ...M[i]].join(sep)).join('\n'); };
 IO.fromText = (txt) => {
@@ -38,24 +43,24 @@ IO.fromCSV = txt => {
 };
 
 /* ============ DOT (Graphviz), GraphML, JFLAP ============ */
-IO.toDOT = (P = KG.P) => { const lab = id => P.nodes.find(n => n.id === id).label; const auto = P.mode === 'auto'; const a = P.directed ? '->' : '--'; let s = `${P.directed ? 'digraph' : 'graph'} "${P.title.replace(/"/g, "'")}" {\n  rankdir=LR;\n  node [shape=circle, fontname="Segoe UI"];\n`;
-  if (auto) { const st = P.nodes.find(n => n.start); if (st) s += `  __start [shape=point, label=""];\n  __start -> "${lab(st.id)}";\n`; P.nodes.filter(n => n.accept).forEach(n => { s += `  "${n.label}" [shape=doublecircle];\n`; }); }
-  P.nodes.forEach(n => { s += `  "${n.label}" [pos="${n.x / 72},${-n.y / 72}!"];\n`; });
-  P.edges.forEach(e => { const l = auto ? e.label : P.weighted ? String(e.w) : ''; s += `  "${lab(e.a)}" ${a} "${lab(e.b)}"${l ? ` [label="${String(l).replace(/"/g, "'")}"${!auto ? `, weight=${e.w}` : ''}]` : ''};\n`; });
+IO.toDOT = (P = KG.P) => { const lab = id => P.nodes.find(n => n.id === id).label; const auto = P.mode === 'auto'; const a = P.directed ? '->' : '--'; let s = `${P.directed ? 'digraph' : 'graph'} ${dq(P.title)} {\n  rankdir=LR;\n  node [shape=circle, fontname="Segoe UI"];\n`;
+  if (auto) { const st = P.nodes.find(n => n.start); if (st) s += `  __start [shape=point, label=""];\n  __start -> ${dq(lab(st.id))};\n`; P.nodes.filter(n => n.accept).forEach(n => { s += `  ${dq(n.label)} [shape=doublecircle];\n`; }); }
+  P.nodes.forEach(n => { s += `  ${dq(n.label)} [pos="${n.x / 72},${-n.y / 72}!"];\n`; });
+  P.edges.forEach(e => { const l = auto ? e.label : P.weighted ? String(e.w) : ''; s += `  ${dq(lab(e.a))} ${a} ${dq(lab(e.b))}${l ? ` [label=${dq(l)}${!auto ? `, weight=${+e.w || 0}` : ''}]` : ''};\n`; });
   return s + '}\n'; };
 IO.fromDOT = src => {
-  const P = KG.newProject('graph'); const dir = /^\s*(strict\s+)?digraph/m.test(src); P.directed = dir; const m = /graph\s+"?([^"{]*)"?\s*\{/.exec(src); P.title = (m && m[1].trim()) || 'DOT'; const keep = KG.P; KG.P = P; const byL = new Map(); const node = l => { l = l.replace(/^"|"$/g, ''); if (!byL.has(l)) { const n = KG.newNode(0, 0, { label: l }); P.nodes.push(n); byL.set(l, n); } return byL.get(l); };
+  const P = KG.newProject('graph'); const dir = /^\s*(strict\s+)?digraph/m.test(src); P.directed = dir; const m = /graph\s+"?([^"{]*)"?\s*\{/.exec(src); P.title = (m && m[1].trim()) || 'DOT'; const keep = KG.P; KG.P = P; const byL = new Map(); const node = l => { l = l.replace(/^"|"$/g, '').replace(/\\\\/g, '\\'); if (!byL.has(l)) { const n = KG.newNode(0, 0, { label: l }); P.nodes.push(n); byL.set(l, n); } return byL.get(l); };
   const body = src.slice(src.indexOf('{') + 1, src.lastIndexOf('}')).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''); let anyW = false;
   for (const st of body.split(/;|\n/).map(s => s.trim()).filter(Boolean)) { if (/^(node|edge|graph|rankdir|size|ratio)\b/.test(st) || /^__start/.test(st) || /^\w+\s*=/.test(st)) continue; const attrs = (/\[(.*)\]/.exec(st) || [0, ''])[1]; const core = st.replace(/\[.*\]/, '').trim(); const parts = core.split(/\s*(?:->|--)\s*/).filter(Boolean);
     const lbl = (/(?:label|weight)\s*=\s*"?([^",\]]+)"?/.exec(attrs) || [])[1];
     if (parts.length >= 2) for (let i = 1; i < parts.length; i++) { const a = node(parts[i - 1]), b = node(parts[i]); const w = lbl != null && isFinite(+lbl) ? +lbl : 1; if (lbl != null && isFinite(+lbl)) anyW = true; P.edges.push(KG.newEdge(a.id, b.id, { w })); } else if (parts.length === 1) node(parts[0]); }
   P.weighted = anyW; KG.layout(P.nodes.length <= 12 ? 'circle' : 'force', P); KG.P = keep; return P;
 };
-IO.toGraphML = (P = KG.P) => `<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns">\n  <key id="label" for="node" attr.name="label" attr.type="string"/>\n  <key id="x" for="node" attr.name="x" attr.type="double"/>\n  <key id="y" for="node" attr.name="y" attr.type="double"/>\n  <key id="w" for="edge" attr.name="weight" attr.type="double"/>\n  <key id="el" for="edge" attr.name="label" attr.type="string"/>\n  <graph id="G" edgedefault="${P.directed ? 'directed' : 'undirected'}">\n${P.nodes.map(n => `    <node id="${xesc(n.id)}"><data key="label">${xesc(n.label)}</data><data key="x">${n.x}</data><data key="y">${n.y}</data></node>`).join('\n')}\n${P.edges.map(e => `    <edge source="${xesc(e.a)}" target="${xesc(e.b)}"><data key="w">${e.w}</data>${e.label ? `<data key="el">${xesc(e.label)}</data>` : ''}</edge>`).join('\n')}\n  </graph>\n</graphml>\n`;
+IO.toGraphML = (P = KG.P) => `<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns">\n  <key id="label" for="node" attr.name="label" attr.type="string"/>\n  <key id="x" for="node" attr.name="x" attr.type="double"/>\n  <key id="y" for="node" attr.name="y" attr.type="double"/>\n  <key id="w" for="edge" attr.name="weight" attr.type="double"/>\n  <key id="el" for="edge" attr.name="label" attr.type="string"/>\n  <graph id="G" edgedefault="${P.directed ? 'directed' : 'undirected'}">\n${P.nodes.map(n => `    <node id="${xesc(n.id)}"><data key="label">${xesc(n.label)}</data><data key="x">${xesc(n.x)}</data><data key="y">${xesc(n.y)}</data></node>`).join('\n')}\n${P.edges.map(e => `    <edge source="${xesc(e.a)}" target="${xesc(e.b)}"><data key="w">${xesc(e.w)}</data>${e.label ? `<data key="el">${xesc(e.label)}</data>` : ''}</edge>`).join('\n')}\n  </graph>\n</graphml>\n`;
 IO.fromGraphML = src => {
   const d = new DOMParser().parseFromString(src, 'application/xml'); if (d.getElementsByTagName('parsererror').length) throw new Error(t('Błędny plik GraphML.', 'Invalid GraphML file.'));
-  const keys = {}; [...d.getElementsByTagName('key')].forEach(k => { keys[k.getAttribute('id')] = (k.getAttribute('attr.name') || '').toLowerCase(); });
-  const data = el => { const o = {}; [...el.children].filter(c => c.tagName.endsWith('data')).forEach(c => { o[keys[c.getAttribute('key')] || c.getAttribute('key')] = c.textContent.trim(); }); return o; };
+  const keys = Object.create(null); [...d.getElementsByTagName('key')].forEach(k => { keys[k.getAttribute('id')] = (k.getAttribute('attr.name') || '').toLowerCase(); });
+  const data = el => { const o = Object.create(null); [...el.children].filter(c => c.tagName.endsWith('data')).forEach(c => { o[keys[c.getAttribute('key')] || c.getAttribute('key')] = c.textContent.trim(); }); return o; };
   const g = d.getElementsByTagName('graph')[0]; const P = KG.newProject('graph'); P.title = 'GraphML'; P.directed = (g && g.getAttribute('edgedefault')) === 'directed'; const keep = KG.P; KG.P = P; const map = new Map(); let pos = true, anyW = false;
   [...d.getElementsByTagName('node')].forEach(el => { const o = data(el); const n = KG.newNode(+o.x || 0, +o.y || 0, { label: o.label || o.name || el.getAttribute('id') }); if (!('x' in o)) pos = false; map.set(el.getAttribute('id'), n); P.nodes.push(n); });
   [...d.getElementsByTagName('edge')].forEach(el => { const a = map.get(el.getAttribute('source')), b = map.get(el.getAttribute('target')); if (!a || !b) return; const o = data(el); const w = isFinite(+o.weight) && o.weight !== undefined ? +o.weight : 1; if (o.weight !== undefined) anyW = true; P.edges.push(KG.newEdge(a.id, b.id, { w, label: o.label || '' })); });
@@ -63,7 +68,7 @@ IO.fromGraphML = src => {
 };
 IO.toJFF = (P = KG.P) => {
   const tm = P.kind === 'tm'; const idx = new Map(P.nodes.map((n, i) => [n.id, i])); let s = `<?xml version="1.0" encoding="UTF-8" standalone="no"?><!--Created with KapiSimGraph (CappySoft.pl)--><structure>\n\t<type>${tm ? 'turing' : 'fa'}</type>\n\t<automaton>\n`;
-  P.nodes.forEach((n, i) => { s += `\t\t<state id="${i}" name="${xesc(n.label)}">\n\t\t\t<x>${n.x}</x>\n\t\t\t<y>${n.y}</y>\n${n.start ? '\t\t\t<initial/>\n' : ''}${n.accept ? '\t\t\t<final/>\n' : ''}\t\t</state>\n`; });
+  P.nodes.forEach((n, i) => { s += `\t\t<state id="${i}" name="${xesc(n.label)}">\n\t\t\t<x>${xesc(n.x)}</x>\n\t\t\t<y>${xesc(n.y)}</y>\n${n.start ? '\t\t\t<initial/>\n' : ''}${n.accept ? '\t\t\t<final/>\n' : ''}\t\t</state>\n`; });
   P.edges.forEach(e => { if (tm) AU().tmRules(e).forEach(r => { const b = x => (x === '_' ? '' : xesc(x)); s += `\t\t<transition>\n\t\t\t<from>${idx.get(e.a)}</from>\n\t\t\t<to>${idx.get(e.b)}</to>\n\t\t\t<read>${b(r.r)}</read>\n\t\t\t<write>${b(r.w)}</write>\n\t\t\t<move>${r.m < 0 ? 'L' : r.m > 0 ? 'R' : 'S'}</move>\n\t\t</transition>\n`; }); else AU().syms(e).forEach(sym => { s += `\t\t<transition>\n\t\t\t<from>${idx.get(e.a)}</from>\n\t\t\t<to>${idx.get(e.b)}</to>\n\t\t\t<read>${xesc(sym)}</read>\n\t\t</transition>\n`; }); });
   return s + '\t</automaton>\n</structure>\n';
 };
@@ -89,9 +94,11 @@ IO.reportData = () => {
     return { kind: 'auto', table: tbl, tableTitle: KG.isTM() ? t('Reguły maszyny Turinga', 'Turing machine rules') : t('Tabela przejść', 'Transition table'), words, alphabet: AU().alphabet(), fr, meta, accepted: KG.isTM() ? [] : AU().words(P, 5, 20) }; }
   const p = KG.props(); return { kind: 'graph', table: IO.matrix(), tableTitle: t('Macierz sąsiedztwa', 'Adjacency matrix'), props: p, edges: IO.toEdgeList(), fr, meta, algo: fr && KG.P.run && KG.algo(KG.P.run.algo) };
 };
-IO.toMarkdown = () => { const R = IO.reportData(); const P = KG.P; let s = `# ${P.title}\n\n`; const mdT = T => `| ${T.head.join(' | ')} |\n|${T.head.map(() => ':-:').join('|')}|\n` + T.rows.map(r => `| ${r.join(' | ')} |`).join('\n') + '\n';
-  if (R.kind === 'graph') { s += `${t('Graf', 'Graph')} ${P.directed ? t('skierowany', 'directed') : t('nieskierowany', 'undirected')}${P.weighted ? ', ' + t('ważony', 'weighted') : ''}: n = ${R.props.n}, m = ${R.props.m}.\n\n## ${R.tableTitle}\n\n${mdT(R.table)}\n## ${t('Lista krawędzi', 'Edge list')}\n\n\`\`\`\n${R.edges}\n\`\`\`\n`; if (R.meta && R.meta.result) s += `\n## ${t('Wynik algorytmu', 'Algorithm result')}${R.algo ? ': ' + R.algo.name() : ''}\n\n${R.meta.result}\n`; }
-  else { s += `Σ = {${R.alphabet.join(', ')}}\n\n## ${R.tableTitle}\n\n${mdT(R.table)}`; if (R.words.length) s += `\n## ${t('Testy słów', 'Word tests')}\n\n${mdT({ head: [t('słowo', 'word'), t('oczekiwane', 'expected'), t('wynik', 'result')], rows: R.words })}`; if (R.accepted.length) s += `\n${t('Przykładowe akceptowane słowa', 'Sample accepted words')}: ${R.accepted.join(', ')}\n`; }
+/** ogranicznik bloku kodu dłuższy niż każdy ciąg ` w treści */
+const fence = s => '`'.repeat(Math.max(3, ...(String(s).match(/`+/g) || []).map(x => x.length + 1)));
+IO.toMarkdown = () => { const R = IO.reportData(); const P = KG.P; let s = `# ${md(P.title)}\n\n`; const mdT = T => `| ${T.head.map(md).join(' | ')} |\n|${T.head.map(() => ':-:').join('|')}|\n` + T.rows.map(r => `| ${r.map(md).join(' | ')} |`).join('\n') + '\n';
+  if (R.kind === 'graph') { s += `${t('Graf', 'Graph')} ${P.directed ? t('skierowany', 'directed') : t('nieskierowany', 'undirected')}${P.weighted ? ', ' + t('ważony', 'weighted') : ''}: n = ${R.props.n}, m = ${R.props.m}.\n\n## ${R.tableTitle}\n\n${mdT(R.table)}\n## ${t('Lista krawędzi', 'Edge list')}\n\n${fence(R.edges)}\n${R.edges}\n${fence(R.edges)}\n`; if (R.meta && R.meta.result) s += `\n## ${t('Wynik algorytmu', 'Algorithm result')}${R.algo ? ': ' + R.algo.name() : ''}\n\n${md(R.meta.result)}\n`; }
+  else { s += `Σ = {${md(R.alphabet.join(', '))}}\n\n## ${R.tableTitle}\n\n${mdT(R.table)}`; if (R.words.length) s += `\n## ${t('Testy słów', 'Word tests')}\n\n${mdT({ head: [t('słowo', 'word'), t('oczekiwane', 'expected'), t('wynik', 'result')], rows: R.words })}`; if (R.accepted.length) s += `\n${t('Przykładowe akceptowane słowa', 'Sample accepted words')}: ${md(R.accepted.join(', '))}\n`; }
   return s + `\n---\nKapiSimGraph · © 2026 CappySoft.pl\n`; };
 const png = async (svg, scale = 2) => { const c = await O().svgToCanvas(svg, scale); return { png: await O().pngBytes(c), w: c.width / scale, h: c.height / scale }; };
 IO.toDocx = async (o = {}) => { const R = IO.reportData(); const P = KG.P; const B = [{ k: 'h1', text: P.title }, { k: 'p', text: `KapiSimGraph · ${new Date().toLocaleDateString(KG.lang === 'en' ? 'en-GB' : 'pl-PL')}` }];

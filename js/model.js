@@ -1,7 +1,7 @@
 /* KapiSimGraph · model: graf albo automat (wierzchołki/stany, krawędzie/przejścia), historia zmian */
 'use strict';
 (function () {
-const { t, uid, deep } = KG;
+const { t, uid, plain, own, isObj, text, oneOf, safeId, uniqueIds, num } = KG;
 KG.FORMAT = 'KapiSimGraph'; KG.VERSION = 1; KG.EXT = '.KapiSimGraph'; KG.R = 22;
 /** mode: 'graph' (graf) albo 'auto' (automat); kind automatu: 'dfa' | 'nfa' | 'tm' */
 KG.newProject = (mode = 'graph', kind = 'dfa') => ({ format: KG.FORMAT, version: KG.VERSION, title: mode === 'graph' ? t('Nowy graf', 'New graph') : t('Nowy automat', 'New automaton'), mode, kind, directed: mode === 'auto', weighted: mode === 'graph', labels: 'num', nodes: [], edges: [], words: [], run: {}, view: null });
@@ -33,12 +33,20 @@ KG.adj = (P = KG.P) => {
 KG.sorted = (P = KG.P) => [...P.nodes].sort((a, b) => a.label.localeCompare(b.label, 'pl', { numeric: true }));
 KG.wLabel = e => (KG.isAuto() ? e.label || 'ε' : KG.P.weighted ? String(e.w) : '');
 
+/** waga krawędzi: dowolna skończona liczba */
+const weight = v => { v = isObj(v) || Array.isArray(v) ? NaN : +v; return isFinite(v) ? v : 1; };
+const flags = (o, L) => { for (const k of L) if (own(o, k)) o[k] = !!o[k]; return o; };
+/** projekt z pliku, importu albo pamięci przeglądarki: sprawdzona kopia (typy, wartości z listy, identyfikatory razem z odwołaniami) */
 KG.normalize = P => {
   if (!P || P.format !== KG.FORMAT || !Array.isArray(P.nodes)) throw new Error(t('To nie jest plik KapiSimGraph.', 'This is not a KapiSimGraph file.'));
-  P = Object.assign(KG.newProject(P.mode || 'graph', P.kind || 'dfa'), P); const ids = new Set();
-  P.nodes = P.nodes.filter(n => n && n.id && !ids.has(n.id) && ids.add(n.id)).map(n => Object.assign({ label: '?' }, n, { x: +n.x || 0, y: +n.y || 0 }));
-  P.edges = (P.edges || []).filter(e => e && ids.has(e.a) && ids.has(e.b)).map(e => Object.assign({ id: uid('e'), w: 1, label: '' }, e, { w: isFinite(+e.w) ? +e.w : 1 }));
-  if (!Array.isArray(P.words)) P.words = []; if (!P.run) P.run = {};
+  P = plain(P); P.mode = oneOf(P.mode, ['graph', 'auto'], 'graph'); P.kind = oneOf(P.kind, ['dfa', 'nfa', 'tm'], 'dfa');
+  P = flags(Object.assign(KG.newProject(P.mode, P.kind), P), ['directed', 'weighted', 'allowLoops', 'multi']); const ids = new Set();
+  P.title = text(P.title); P.version = num(P.version, KG.VERSION); P.labels = oneOf(P.labels, ['num', 'abc'], 'num');
+  P.nodes = P.nodes.filter(n => isObj(n) && (n.id = safeId(n.id)) && !ids.has(n.id) && ids.add(n.id)).map(n => flags(Object.assign({}, n, { label: text(n.label, '?').replace(/[\r\n]+/g, ' '), x: num(n.x), y: num(n.y) }), ['start', 'accept']));
+  P.edges = uniqueIds((Array.isArray(P.edges) ? P.edges : []).filter(e => isObj(e) && ids.has(e.a = safeId(e.a)) && ids.has(e.b = safeId(e.b))).map(e => Object.assign({}, e, { id: safeId(e.id) || uid('e'), label: text(e.label), w: weight(own(e, 'w') ? e.w : 1) })));
+  P.words = (Array.isArray(P.words) ? P.words : []).filter(isObj).map(w => Object.assign({}, w, { w: text(w.w), exp: w.exp == null ? null : !!w.exp }));
+  P.run = isObj(P.run) ? P.run : {}; for (const k of ['src', 'dst']) if (own(P.run, k)) P.run[k] = safeId(P.run[k]); if (own(P.run, 'algo') && !KG.algo(P.run.algo)) delete P.run.algo;
+  P.view = isObj(P.view) ? { x: num(P.view.x, 40), y: num(P.view.y, 30), z: num(P.view.z, 1, 0.05, 20) } : null;
   return P;
 };
 
@@ -47,7 +55,7 @@ KG.hist = { undo: [], redo: [] };
 const snap = () => JSON.stringify(Object.assign({}, KG.P, { view: null }));
 KG.pushHist = () => { KG.hist.undo.push(snap()); if (KG.hist.undo.length > 150) KG.hist.undo.shift(); KG.hist.redo = []; };
 KG.clearHist = () => { KG.hist.undo = []; KG.hist.redo = []; };
-const restore = s => { const v = KG.P.view; KG.P = JSON.parse(s); KG.P.view = v; };
+const restore = s => { const v = KG.P.view; KG.P = KG.normalize(JSON.parse(s)); KG.P.view = v; };
 KG.undo = () => { if (!KG.hist.undo.length) return false; KG.hist.redo.push(snap()); restore(KG.hist.undo.pop()); return true; };
 KG.redo = () => { if (!KG.hist.redo.length) return false; KG.hist.undo.push(snap()); restore(KG.hist.redo.pop()); return true; };
 let lastKey = '', lastAt = 0;

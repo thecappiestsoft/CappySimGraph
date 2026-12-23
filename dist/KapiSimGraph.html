@@ -302,7 +302,7 @@ body.embed .tb-menus [data-menu="file"], body.embed #newBtn, body.embed #openBtn
 </div>
 <div id="toasts" class="toasts"></div>
 <script>
-/* KapiOffice 1.0.0 · wspólny eksport aplikacji Kapi: DOCX, PDF, PPTX, XLSX, ZIP, BMP i druk. Bez zależności, działa offline i z file://.
+/* KapiOffice 1.0.1 · wspólny eksport aplikacji Kapi: DOCX, PDF, PPTX, XLSX, ZIP, BMP i druk. Bez zależności, działa offline i z file://.
    https://github.com/thecappiestsoft/KapiOffice · licencja MIT · © 2026 CappySoft.pl
    Ten plik jest kopią modułu. Nie zmieniaj go w aplikacji: popraw KapiOffice i podmień kopię przez tools/podmien.js.
 
@@ -310,9 +310,9 @@ body.embed .tb-menus [data-menu="file"], body.embed #newBtn, body.embed #openBtn
    const { makeZip, readZip } = KapiOffice.zip; */
 'use strict';
 (function (root) {
-const VERSION = '1.0.0';
-const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const xesc = s => esc(s).replace(/'/g, '&apos;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const VERSION = '1.0.1';
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const xesc = s => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 
 /* ============ CRC32, ZIP i kompresja ============ */
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -462,7 +462,7 @@ O.docx = (title, blocks) => {
 /** slides: [{ title, color, image: {png, w, h}, bullets: [{ text, lvl }] }] */
 O.pptx = (title, slides) => {
   const SW = 12192000, SH = 6858000; const files = []; const lang = getLang() === 'en' ? 'en-US' : 'pl-PL';
-  const hexc = c => String(c || '#312e81').replace('#', '').toUpperCase();
+  const hexc = v => { const c = String(v); return (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? c.replace(/[0-9a-f]/gi, '$&$&') : '#312e81').slice(1).toUpperCase(); }; // tylko pełny kolor, niczego innego nie wpuszczamy do XML
   slides.forEach((s, i) => {
     const n = i + 1; let tree = GRP;
     tree += `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="260000"/><a:ext cx="${SW - 914400}" cy="760000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" anchor="ctr"/><a:lstStyle/><a:p><a:r><a:rPr lang="${lang}" sz="3200" b="1"><a:solidFill><a:srgbClr val="${hexc(s.color)}"/></a:solidFill></a:rPr><a:t>${xesc(s.title)}</a:t></a:r></a:p></p:txBody></p:sp>`;
@@ -546,8 +546,8 @@ const KG = window.KG = window.KG || {};
 KG.lang = 'pl';
 /** tekst w bieżącym języku */
 const t = (pl, en) => (KG.lang === 'en' && en !== undefined ? en : pl);
-const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const xesc = s => esc(s).replace(/'/g, '&apos;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const xesc = s => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -556,6 +556,38 @@ let _uid = Date.now() % 100000;
 const uid = (p = 'n') => p + (++_uid).toString(36) + Math.random().toString(36).slice(2, 5);
 const deep = o => JSON.parse(JSON.stringify(o));
 const fmtN = v => String(Math.round(v * 100) / 100);
+
+/* ---------- dane z zewnątrz (plik, import, pamięć przeglądarki, link) ----------
+   Dwa poziomy: na wejściu sprawdzamy typy, identyfikatory i kolory, a przy wstawianiu do HTML i SVG i tak zabezpieczamy każdy tekst (esc). */
+const BADKEY = /^(?:__proto__|prototype|constructor)$/;
+/** kopia zwykłych danych: bez kluczy zmieniających obiekt i bez zbyt głębokich zagnieżdżeń */
+const plain = (v, d = 0) => {
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return v; if (typeof v === 'number') return isFinite(v) ? v : null; if (typeof v !== 'object' || d > 40) return undefined;
+  if (Array.isArray(v)) return v.map(x => { const y = plain(x, d + 1); return y === undefined ? null : y; });
+  const o = {}; for (const k of Object.keys(v)) if (!BADKEY.test(k)) { const y = plain(v[k], d + 1); if (y !== undefined) o[k] = y; } return o;
+};
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const text = (v, def = '') => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : def);
+const oneOf = (v, list, def) => (list.includes(v) ? v : def);
+/** bezpieczny identyfikator: poprawny zostaje, z każdego innego powstaje zawsze ten sam skrót */
+const safeId = v => {
+  const s = text(v); if (!s) return ''; if (/^\w[\w.:-]{0,79}$/.test(s) && !BADKEY.test(s)) return s;
+  const h = seed => { let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+  return 'x' + h(0) + h(7);
+};
+/** kolor, który można wstawić do stylu lub SVG; inaczej wartość domyślna */
+const color = (v, def = '') => (typeof v === 'string' && /^(?:#[0-9a-f]{3,8}|[a-z]{3,30}|(?:rgb|hsl)a?\([\d\s.,%/-]{1,60}\))$/i.test(v) ? v : def);
+/** powtórzony identyfikator dostaje dopisek, żeby nic nie zginęło */
+const uniqueIds = L => { const used = new Set(); for (const x of L) { let id = x.id, k = 2; while (used.has(id)) id = safeId(x.id.slice(0, 70) + '-' + k++); x.id = id; used.add(id); } return L; };
+/** liczba (także zapisana jako tekst); inaczej wartość domyślna */
+const num = (v, def = 0, a = -1e7, b = 1e7) => { if (typeof v === 'string' && v.trim()) v = +v; return typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : def; };
+/** ustawienia z pamięci przeglądarki: zostają tylko dozwolone wartości; R: lista, funkcja albo zagnieżdżony opis; nieopisane pola mogą być tylko tak/nie */
+const cleanPrefs = (p, R) => {
+  const go = (o, d) => { for (const k of Object.keys(o)) { const r = own(d, k) ? d[k] : v => typeof v === 'boolean'; if (Array.isArray(r) ? !r.includes(o[k]) : isObj(r) ? !isObj(o[k]) : !r(o[k])) delete o[k]; else if (isObj(r)) go(o[k], r); } return o; };
+  p = plain(p); return isObj(p) ? go(p, Object.assign({ lang: ['pl', 'en'] }, R)) : {};
+};
+const OUT_OPTS = { what: ['cur', 'all', 'canvas'], scale: [1, 2, 3, 4], quality: v => typeof v === 'number' && v >= 0.1 && v <= 1, paper: ['a4', 'a3', 'letter', 'fit'], orient: ['auto', 'portrait', 'landscape'] };
 
 /* ---------- pomiar i łamanie tekstu ---------- */
 const F = n => String(Math.round(n * 10) / 10);
@@ -635,14 +667,14 @@ function readFileAs(file, how = 'text') {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; if (how === 'text') r.readAsText(file); else if (how === 'url') r.readAsDataURL(file); else r.readAsArrayBuffer(file); });
 }
 
-Object.assign(KG, { F, t, esc, xesc, $, $$, clamp, round, uid, deep, fmtN, measure, wrap, FONT, MONO, dist, center, rectHit, rectsOverlap, bboxOf, polyLen, polyAt, segDist, crc32, makeZip, readZip, inflateRaw, deflateRaw, zlibDeflate, b64, unb64, u8, download, safeName, readFileAs });
+Object.assign(KG, { F, t, esc, xesc, plain, own, isObj, text, oneOf, safeId, color, uniqueIds, num, cleanPrefs, OUT_OPTS, $, $$, clamp, round, uid, deep, fmtN, measure, wrap, FONT, MONO, dist, center, rectHit, rectsOverlap, bboxOf, polyLen, polyAt, segDist, crc32, makeZip, readZip, inflateRaw, deflateRaw, zlibDeflate, b64, unb64, u8, download, safeName, readFileAs });
 
 </script>
 <script>
 /* KapiSimGraph · model: graf albo automat (wierzchołki/stany, krawędzie/przejścia), historia zmian */
 'use strict';
 (function () {
-const { t, uid, deep } = KG;
+const { t, uid, plain, own, isObj, text, oneOf, safeId, uniqueIds, num } = KG;
 KG.FORMAT = 'KapiSimGraph'; KG.VERSION = 1; KG.EXT = '.KapiSimGraph'; KG.R = 22;
 /** mode: 'graph' (graf) albo 'auto' (automat); kind automatu: 'dfa' | 'nfa' | 'tm' */
 KG.newProject = (mode = 'graph', kind = 'dfa') => ({ format: KG.FORMAT, version: KG.VERSION, title: mode === 'graph' ? t('Nowy graf', 'New graph') : t('Nowy automat', 'New automaton'), mode, kind, directed: mode === 'auto', weighted: mode === 'graph', labels: 'num', nodes: [], edges: [], words: [], run: {}, view: null });
@@ -674,12 +706,20 @@ KG.adj = (P = KG.P) => {
 KG.sorted = (P = KG.P) => [...P.nodes].sort((a, b) => a.label.localeCompare(b.label, 'pl', { numeric: true }));
 KG.wLabel = e => (KG.isAuto() ? e.label || 'ε' : KG.P.weighted ? String(e.w) : '');
 
+/** waga krawędzi: dowolna skończona liczba */
+const weight = v => { v = isObj(v) || Array.isArray(v) ? NaN : +v; return isFinite(v) ? v : 1; };
+const flags = (o, L) => { for (const k of L) if (own(o, k)) o[k] = !!o[k]; return o; };
+/** projekt z pliku, importu albo pamięci przeglądarki: sprawdzona kopia (typy, wartości z listy, identyfikatory razem z odwołaniami) */
 KG.normalize = P => {
   if (!P || P.format !== KG.FORMAT || !Array.isArray(P.nodes)) throw new Error(t('To nie jest plik KapiSimGraph.', 'This is not a KapiSimGraph file.'));
-  P = Object.assign(KG.newProject(P.mode || 'graph', P.kind || 'dfa'), P); const ids = new Set();
-  P.nodes = P.nodes.filter(n => n && n.id && !ids.has(n.id) && ids.add(n.id)).map(n => Object.assign({ label: '?' }, n, { x: +n.x || 0, y: +n.y || 0 }));
-  P.edges = (P.edges || []).filter(e => e && ids.has(e.a) && ids.has(e.b)).map(e => Object.assign({ id: uid('e'), w: 1, label: '' }, e, { w: isFinite(+e.w) ? +e.w : 1 }));
-  if (!Array.isArray(P.words)) P.words = []; if (!P.run) P.run = {};
+  P = plain(P); P.mode = oneOf(P.mode, ['graph', 'auto'], 'graph'); P.kind = oneOf(P.kind, ['dfa', 'nfa', 'tm'], 'dfa');
+  P = flags(Object.assign(KG.newProject(P.mode, P.kind), P), ['directed', 'weighted', 'allowLoops', 'multi']); const ids = new Set();
+  P.title = text(P.title); P.version = num(P.version, KG.VERSION); P.labels = oneOf(P.labels, ['num', 'abc'], 'num');
+  P.nodes = P.nodes.filter(n => isObj(n) && (n.id = safeId(n.id)) && !ids.has(n.id) && ids.add(n.id)).map(n => flags(Object.assign({}, n, { label: text(n.label, '?').replace(/[\r\n]+/g, ' '), x: num(n.x), y: num(n.y) }), ['start', 'accept']));
+  P.edges = uniqueIds((Array.isArray(P.edges) ? P.edges : []).filter(e => isObj(e) && ids.has(e.a = safeId(e.a)) && ids.has(e.b = safeId(e.b))).map(e => Object.assign({}, e, { id: safeId(e.id) || uid('e'), label: text(e.label), w: weight(own(e, 'w') ? e.w : 1) })));
+  P.words = (Array.isArray(P.words) ? P.words : []).filter(isObj).map(w => Object.assign({}, w, { w: text(w.w), exp: w.exp == null ? null : !!w.exp }));
+  P.run = isObj(P.run) ? P.run : {}; for (const k of ['src', 'dst']) if (own(P.run, k)) P.run[k] = safeId(P.run[k]); if (own(P.run, 'algo') && !KG.algo(P.run.algo)) delete P.run.algo;
+  P.view = isObj(P.view) ? { x: num(P.view.x, 40), y: num(P.view.y, 30), z: num(P.view.z, 1, 0.05, 20) } : null;
   return P;
 };
 
@@ -688,7 +728,7 @@ KG.hist = { undo: [], redo: [] };
 const snap = () => JSON.stringify(Object.assign({}, KG.P, { view: null }));
 KG.pushHist = () => { KG.hist.undo.push(snap()); if (KG.hist.undo.length > 150) KG.hist.undo.shift(); KG.hist.redo = []; };
 KG.clearHist = () => { KG.hist.undo = []; KG.hist.redo = []; };
-const restore = s => { const v = KG.P.view; KG.P = JSON.parse(s); KG.P.view = v; };
+const restore = s => { const v = KG.P.view; KG.P = KG.normalize(JSON.parse(s)); KG.P.view = v; };
 KG.undo = () => { if (!KG.hist.undo.length) return false; KG.hist.redo.push(snap()); restore(KG.hist.undo.pop()); return true; };
 KG.redo = () => { if (!KG.hist.redo.length) return false; KG.hist.undo.push(snap()); restore(KG.hist.redo.pop()); return true; };
 let lastKey = '', lastAt = 0;
@@ -712,6 +752,7 @@ KG.styleOf = (o = {}) => {
 /* kolory stanów z animacji algorytmu */
 const NODE = { cur: ['#fbbf24', '#b45309'], queue: ['#bfdbfe', '#2563eb'], seen: ['#e0e7ff', '#6366f1'], done: ['#bbf7d0', '#15803d'], path: ['#fde68a', '#b45309'], reject: ['#fecaca', '#dc2626'], active: ['#fde047', '#a16207'], accept: ['#86efac', '#15803d'], dead: ['#e5e7eb', '#9ca3af'] };
 const EDGE = { tree: ['#16a34a', 4], cur: ['#f59e0b', 4.5], reject: ['#ef4444', 2.5, '6 5'], path: ['#eab308', 6], back: ['#a855f7', 2.5, '6 4'], cand: ['#3b82f6', 3.5], mst: ['#16a34a', 5], used: ['#f59e0b', 4], flow: ['#2563eb', 3.5], cut: ['#dc2626', 3, '3 4'], dim: ['#cbd5e1', 1.4] };
+for (const T of [NODE, EDGE]) Object.setPrototypeOf(T, null); // nieznany stan (np. „constructor”) nie trafia na pola wbudowane
 const MONO_E = { tree: [3.2], cur: [4.5], reject: [1.4, '2 4'], path: [5.5], back: [2, '7 4'], cand: [3, '1 3'], mst: [4], used: [4], flow: [3], cut: [2.5, '3 4'], dim: [1, '1 4'] };
 
 /* ---------- geometria krawędzi ---------- */
@@ -730,7 +771,7 @@ KG.edgeGeom = (e, P = KG.P) => {
   return { d, end: p2, dir: dir2, lbl, k };
 };
 const arrow = (end, dir, col, w) => { const L = Math.hypot(...dir) || 1, ux = dir[0] / L, uy = dir[1] / L; const s = 9 + w; const bx = end[0] - ux * s, by = end[1] - uy * s; return `<path d="M${F(end[0] + ux * 2)} ${F(end[1] + uy * 2)}L${F(bx - uy * s * 0.5)} ${F(by + ux * s * 0.5)}L${F(bx + uy * s * 0.5)} ${F(by - ux * s * 0.5)}Z" fill="${col}"/>`; };
-const lblBox = (x, y, text, S, o = {}) => { const L = String(text).split('\n'); const w = Math.max(...L.map(l => KG.measure(l, 13, true))) + 10, h = L.length * 16 + 4; return `<g class="elbl"${o.id ? ` data-el="${o.id}"` : ''}><rect x="${F(x - w / 2)}" y="${F(y - h / 2)}" width="${F(w)}" height="${h}" rx="6" fill="${o.bg || S.lblBg}" stroke="${o.stroke || (S.mono ? '#000' : S.dark ? '#334155' : '#e2e8f0')}"/>${L.map((l, i) => `<text x="${F(x)}" y="${F(y - h / 2 + 14 + i * 16)}" font-size="13" font-weight="700" text-anchor="middle" fill="${o.fill || S.ink}" font-family="${esc(KG.MONO)}">${esc(l)}</text>`).join('')}</g>`; };
+const lblBox = (x, y, text, S, o = {}) => { const L = String(text).split('\n'); const w = Math.max(...L.map(l => KG.measure(l, 13, true))) + 10, h = L.length * 16 + 4; return `<g class="elbl"${o.id ? ` data-el="${esc(o.id)}"` : ''}><rect x="${F(x - w / 2)}" y="${F(y - h / 2)}" width="${F(w)}" height="${h}" rx="6" fill="${o.bg || S.lblBg}" stroke="${o.stroke || (S.mono ? '#000' : S.dark ? '#334155' : '#e2e8f0')}"/>${L.map((l, i) => `<text x="${F(x)}" y="${F(y - h / 2 + 14 + i * 16)}" font-size="13" font-weight="700" text-anchor="middle" fill="${o.fill || S.ink}" font-family="${esc(KG.MONO)}">${esc(l)}</text>`).join('')}</g>`; };
 
 /** cały graf / automat; o.frame – stan z animacji algorytmu, o.ed – edytor (pola do łapania), o.sel – zaznaczone */
 KG.drawAll = (S, o = {}) => {
@@ -738,8 +779,8 @@ KG.drawAll = (S, o = {}) => {
   for (const e of P.edges) {
     const g = KG.edgeGeom(e); if (!g) continue; const st = fe[e.id]; const sel = o.sel && o.sel.has(e.id);
     let col = S.edge, w = 2.2, dash = '';
-    if (st && EDGE[st]) { if (S.mono) { [w, dash] = [MONO_E[st][0], MONO_E[st][1] || '']; col = '#000'; } else [col, w, dash] = [EDGE[st][0], EDGE[st][1], EDGE[st][2] || '']; }
-    edges += `<g class="kg-e${sel ? ' sel' : ''}" data-e="${e.id}">${o.ed ? `<path d="${g.d}" stroke="transparent" stroke-width="14" fill="none"/>` : ''}${sel ? `<path d="${g.d}" stroke="#a855f7" stroke-width="${w + 6}" opacity=".35" fill="none" stroke-linecap="round"/>` : ''}<path d="${g.d}" stroke="${col}" stroke-width="${w}" fill="none"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>${P.directed ? arrow(g.end, g.dir, col, Math.min(w, 4)) : ''}</g>`;
+    if (EDGE[st]) { if (S.mono) { [w, dash] = [MONO_E[st][0], MONO_E[st][1] || '']; col = '#000'; } else [col, w, dash] = [EDGE[st][0], EDGE[st][1], EDGE[st][2] || '']; }
+    edges += `<g class="kg-e${sel ? ' sel' : ''}" data-e="${esc(e.id)}">${o.ed ? `<path d="${g.d}" stroke="transparent" stroke-width="14" fill="none"/>` : ''}${sel ? `<path d="${g.d}" stroke="#a855f7" stroke-width="${w + 6}" opacity=".35" fill="none" stroke-linecap="round"/>` : ''}<path d="${g.d}" stroke="${col}" stroke-width="${w}" fill="none"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>${P.directed ? arrow(g.end, g.dir, col, Math.min(w, 4)) : ''}</g>`;
     const txt = fl[e.id] != null ? fl[e.id] : KG.wLabel(e); if (txt !== '') labels += lblBox(g.lbl[0], g.lbl[1], KG.isTM() ? String(txt).split(/\s*\|\s*/).join('\n') : txt, S, { id: e.id, fill: st && !S.mono && EDGE[st] ? EDGE[st][0] : undefined, stroke: st && !S.mono && EDGE[st] ? EDGE[st][0] : undefined });
   }
   const r = R();
@@ -747,14 +788,14 @@ KG.drawAll = (S, o = {}) => {
     const st = fn[nd.id]; let fill = S.node, stroke = S.ink, sw = 2.2;
     if (typeof st === 'number') { fill = S.mono ? '#fff' : PAL[st % PAL.length]; stroke = S.mono ? '#000' : KG.mix(PAL[st % PAL.length], '#000000', 0.3); }
     else if (st && NODE[st]) { if (S.mono) { fill = st === 'cur' || st === 'active' ? '#d4d4d4' : st === 'done' || st === 'accept' ? '#efefef' : '#fff'; sw = st === 'cur' || st === 'active' || st === 'path' ? 4 : 2.6; } else [fill, stroke] = NODE[st]; }
-    const sel = o.sel && o.sel.has(nd.id); const x = nd.x, y = nd.y;
-    let s = `<g class="kg-n${sel ? ' sel' : ''}" data-n="${nd.id}">`;
+    const sel = o.sel && o.sel.has(nd.id); const x = +nd.x || 0, y = +nd.y || 0;
+    let s = `<g class="kg-n${sel ? ' sel' : ''}" data-n="${esc(nd.id)}">`;
     if (sel) s += `<circle cx="${x}" cy="${y}" r="${r + 7}" fill="none" stroke="#a855f7" stroke-width="3" stroke-dasharray="5 4"/>`;
     if (KG.isAuto() && nd.start) s += `<path d="M${x - r - 34} ${y}H${x - r - 3}" stroke="${S.ink}" stroke-width="2.2"/>${arrow([x - r - 1, y], [1, 0], S.ink, 2)}`;
     s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
     if (KG.isAuto() && nd.accept) s += `<circle cx="${x}" cy="${y}" r="${r - 5}" fill="none" stroke="${stroke}" stroke-width="1.8"/>`;
     if (typeof st === 'number' && S.mono) s += `<text x="${x}" y="${y + r + 14}" font-size="11" text-anchor="middle" fill="#000">k${st + 1}</text>`;
-    const lab = nd.label; const fs = lab.length > 4 ? 10.5 : lab.length > 2 ? 12.5 : 15;
+    const lab = String(nd.label); const fs = lab.length > 4 ? 10.5 : lab.length > 2 ? 12.5 : 15;
     s += `<text x="${x}" y="${y + fs * 0.36}" font-size="${fs}" font-weight="800" text-anchor="middle" fill="${typeof st === 'number' && !S.mono ? '#fff' : S.mono ? '#000' : st && NODE[st] ? '#1e293b' : S.ink}" font-family="${esc(KG.FONT)}">${esc(lab)}</text>`;
     if (fb[nd.id] != null && fb[nd.id] !== '') { const b = String(fb[nd.id]); const bw = Math.max(20, KG.measure(b, 12, true) + 10); s += `<g><rect x="${F(x + r - 8)}" y="${F(y - r - 14)}" width="${F(bw)}" height="20" rx="10" fill="${S.mono ? '#fff' : '#1e293b'}" stroke="${S.mono ? '#000' : '#fff'}" stroke-width="1.5"/><text x="${F(x + r - 8 + bw / 2)}" y="${F(y - r)}" font-size="12" font-weight="800" text-anchor="middle" fill="${S.mono ? '#000' : '#fde047'}" font-family="${esc(KG.MONO)}">${esc(b)}</text></g>`; }
     if (o.ed) s += `<circle class="hit" cx="${x}" cy="${y}" r="${r + 4}" fill="transparent"/>`;
@@ -1364,7 +1405,7 @@ function move(ev) {
   if (!D) return; const w = ED.toWorld(ev.clientX, ev.clientY);
   if (D.k === 'pan') { const v = view(); v.x = D.vx + ev.clientX - D.sx; v.y = D.vy + ev.clientY - D.sy; applyView(); return; }
   if (D.k === 'move') { const dx = w.x - D.sx, dy = w.y - D.sy; if (!D.moved && Math.hypot(dx, dy) < 3) return; if (!D.moved) { D.moved = true; KG.pushHist(); } const snap = !ev.altKey && KG.prefs.snap !== false; D.start.forEach(([m, x, y]) => { m.x = snap ? Math.round((x + dx) / 12) * 12 : Math.round(x + dx); m.y = snap ? Math.round((y + dy) / 12) * 12 : Math.round(y + dy); }); KG.render(); return; }
-  if (D.k === 'edge') { const tg = nodeAt(w.x, w.y); D.to = tg; const a = D.from; const bx = tg ? tg.x : w.x, by = tg ? tg.y : w.y; $('#over').innerHTML = `<line x1="${a.x}" y1="${a.y}" x2="${bx}" y2="${by}" class="eprev${tg ? ' ok' : ''}"/>${tg ? `<circle cx="${tg.x}" cy="${tg.y}" r="${KG.R + 5}" class="ntarget"/>` : `<circle cx="${w.x}" cy="${w.y}" r="${KG.R}" class="nghost"/>`}`; return; }
+  if (D.k === 'edge') { const tg = nodeAt(w.x, w.y); D.to = tg; const pt = n => ({ x: +n.x || 0, y: +n.y || 0 }), a = pt(D.from), b = pt(tg || w); $('#over').innerHTML = `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="eprev${tg ? ' ok' : ''}"/>${tg ? `<circle cx="${b.x}" cy="${b.y}" r="${KG.R + 5}" class="ntarget"/>` : `<circle cx="${b.x}" cy="${b.y}" r="${KG.R}" class="nghost"/>`}`; return; }
   if (D.k === 'rub') { const x = Math.min(D.x0, w.x), y = Math.min(D.y0, w.y), W = Math.abs(w.x - D.x0), H = Math.abs(w.y - D.y0); D.r = { x, y, w: W, h: H }; $('#over').innerHTML = `<rect class="rub" x="${x}" y="${y}" width="${W}" height="${H}"/>`; }
 }
 function up(ev) {
@@ -1409,7 +1450,12 @@ const { t, esc, xesc, download, safeName, readFileAs } = KG;
 const IO = KG.io = {}; const O = () => KG.office; const AU = () => KG.au;
 
 /* ============ tekst: lista krawędzi, macierz ============ */
-const q = s => (/\s/.test(s) ? '"' + s + '"' : s);
+const one = s => String(s).replace(/[\r\n]+/g, ' ');
+const q = s => { s = one(s); return /\s/.test(s) ? '"' + s + '"' : s; };
+/** napis w cudzysłowie dla formatu DOT */
+const dq = s => '"' + one(s).replace(/\\/g, '\\\\').replace(/"/g, "'") + '"';
+/** tekst w Markdown: bez znaczników HTML i bez rozbijania tabeli */
+const md = s => one(s).replace(/&(?=#|\w)/g, '&amp;').replace(/</g, '&lt;').replace(/\]\(/g, ']\\(').replace(/\|/g, '\\|');
 IO.toEdgeList = (P = KG.P) => { const lab = id => P.nodes.find(n => n.id === id).label; const arr = P.directed ? ' -> ' : ' '; const L = P.edges.map(e => q(lab(e.a)) + arr + q(lab(e.b)) + (P.weighted ? ' ' + e.w : '')); const used = new Set(P.edges.flatMap(e => [e.a, e.b])); P.nodes.filter(n => !used.has(n.id)).forEach(n => L.push(q(n.label))); return L.join('\n'); };
 IO.toMatrixText = (sep = '\t') => { const N = KG.sorted(); const ix = new Map(N.map((n, i) => [n.id, i])); const M = N.map(() => N.map(() => 0)); for (const e of KG.P.edges) { const v = KG.P.weighted ? e.w : 1; M[ix.get(e.a)][ix.get(e.b)] = v; if (!KG.P.directed) M[ix.get(e.b)][ix.get(e.a)] = v; } return ['', ...N.map(n => n.label)].join(sep) + '\n' + N.map((n, i) => [n.label, ...M[i]].join(sep)).join('\n'); };
 IO.fromText = (txt) => {
@@ -1441,24 +1487,24 @@ IO.fromCSV = txt => {
 };
 
 /* ============ DOT (Graphviz), GraphML, JFLAP ============ */
-IO.toDOT = (P = KG.P) => { const lab = id => P.nodes.find(n => n.id === id).label; const auto = P.mode === 'auto'; const a = P.directed ? '->' : '--'; let s = `${P.directed ? 'digraph' : 'graph'} "${P.title.replace(/"/g, "'")}" {\n  rankdir=LR;\n  node [shape=circle, fontname="Segoe UI"];\n`;
-  if (auto) { const st = P.nodes.find(n => n.start); if (st) s += `  __start [shape=point, label=""];\n  __start -> "${lab(st.id)}";\n`; P.nodes.filter(n => n.accept).forEach(n => { s += `  "${n.label}" [shape=doublecircle];\n`; }); }
-  P.nodes.forEach(n => { s += `  "${n.label}" [pos="${n.x / 72},${-n.y / 72}!"];\n`; });
-  P.edges.forEach(e => { const l = auto ? e.label : P.weighted ? String(e.w) : ''; s += `  "${lab(e.a)}" ${a} "${lab(e.b)}"${l ? ` [label="${String(l).replace(/"/g, "'")}"${!auto ? `, weight=${e.w}` : ''}]` : ''};\n`; });
+IO.toDOT = (P = KG.P) => { const lab = id => P.nodes.find(n => n.id === id).label; const auto = P.mode === 'auto'; const a = P.directed ? '->' : '--'; let s = `${P.directed ? 'digraph' : 'graph'} ${dq(P.title)} {\n  rankdir=LR;\n  node [shape=circle, fontname="Segoe UI"];\n`;
+  if (auto) { const st = P.nodes.find(n => n.start); if (st) s += `  __start [shape=point, label=""];\n  __start -> ${dq(lab(st.id))};\n`; P.nodes.filter(n => n.accept).forEach(n => { s += `  ${dq(n.label)} [shape=doublecircle];\n`; }); }
+  P.nodes.forEach(n => { s += `  ${dq(n.label)} [pos="${n.x / 72},${-n.y / 72}!"];\n`; });
+  P.edges.forEach(e => { const l = auto ? e.label : P.weighted ? String(e.w) : ''; s += `  ${dq(lab(e.a))} ${a} ${dq(lab(e.b))}${l ? ` [label=${dq(l)}${!auto ? `, weight=${+e.w || 0}` : ''}]` : ''};\n`; });
   return s + '}\n'; };
 IO.fromDOT = src => {
-  const P = KG.newProject('graph'); const dir = /^\s*(strict\s+)?digraph/m.test(src); P.directed = dir; const m = /graph\s+"?([^"{]*)"?\s*\{/.exec(src); P.title = (m && m[1].trim()) || 'DOT'; const keep = KG.P; KG.P = P; const byL = new Map(); const node = l => { l = l.replace(/^"|"$/g, ''); if (!byL.has(l)) { const n = KG.newNode(0, 0, { label: l }); P.nodes.push(n); byL.set(l, n); } return byL.get(l); };
+  const P = KG.newProject('graph'); const dir = /^\s*(strict\s+)?digraph/m.test(src); P.directed = dir; const m = /graph\s+"?([^"{]*)"?\s*\{/.exec(src); P.title = (m && m[1].trim()) || 'DOT'; const keep = KG.P; KG.P = P; const byL = new Map(); const node = l => { l = l.replace(/^"|"$/g, '').replace(/\\\\/g, '\\'); if (!byL.has(l)) { const n = KG.newNode(0, 0, { label: l }); P.nodes.push(n); byL.set(l, n); } return byL.get(l); };
   const body = src.slice(src.indexOf('{') + 1, src.lastIndexOf('}')).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''); let anyW = false;
   for (const st of body.split(/;|\n/).map(s => s.trim()).filter(Boolean)) { if (/^(node|edge|graph|rankdir|size|ratio)\b/.test(st) || /^__start/.test(st) || /^\w+\s*=/.test(st)) continue; const attrs = (/\[(.*)\]/.exec(st) || [0, ''])[1]; const core = st.replace(/\[.*\]/, '').trim(); const parts = core.split(/\s*(?:->|--)\s*/).filter(Boolean);
     const lbl = (/(?:label|weight)\s*=\s*"?([^",\]]+)"?/.exec(attrs) || [])[1];
     if (parts.length >= 2) for (let i = 1; i < parts.length; i++) { const a = node(parts[i - 1]), b = node(parts[i]); const w = lbl != null && isFinite(+lbl) ? +lbl : 1; if (lbl != null && isFinite(+lbl)) anyW = true; P.edges.push(KG.newEdge(a.id, b.id, { w })); } else if (parts.length === 1) node(parts[0]); }
   P.weighted = anyW; KG.layout(P.nodes.length <= 12 ? 'circle' : 'force', P); KG.P = keep; return P;
 };
-IO.toGraphML = (P = KG.P) => `<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns">\n  <key id="label" for="node" attr.name="label" attr.type="string"/>\n  <key id="x" for="node" attr.name="x" attr.type="double"/>\n  <key id="y" for="node" attr.name="y" attr.type="double"/>\n  <key id="w" for="edge" attr.name="weight" attr.type="double"/>\n  <key id="el" for="edge" attr.name="label" attr.type="string"/>\n  <graph id="G" edgedefault="${P.directed ? 'directed' : 'undirected'}">\n${P.nodes.map(n => `    <node id="${xesc(n.id)}"><data key="label">${xesc(n.label)}</data><data key="x">${n.x}</data><data key="y">${n.y}</data></node>`).join('\n')}\n${P.edges.map(e => `    <edge source="${xesc(e.a)}" target="${xesc(e.b)}"><data key="w">${e.w}</data>${e.label ? `<data key="el">${xesc(e.label)}</data>` : ''}</edge>`).join('\n')}\n  </graph>\n</graphml>\n`;
+IO.toGraphML = (P = KG.P) => `<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns">\n  <key id="label" for="node" attr.name="label" attr.type="string"/>\n  <key id="x" for="node" attr.name="x" attr.type="double"/>\n  <key id="y" for="node" attr.name="y" attr.type="double"/>\n  <key id="w" for="edge" attr.name="weight" attr.type="double"/>\n  <key id="el" for="edge" attr.name="label" attr.type="string"/>\n  <graph id="G" edgedefault="${P.directed ? 'directed' : 'undirected'}">\n${P.nodes.map(n => `    <node id="${xesc(n.id)}"><data key="label">${xesc(n.label)}</data><data key="x">${xesc(n.x)}</data><data key="y">${xesc(n.y)}</data></node>`).join('\n')}\n${P.edges.map(e => `    <edge source="${xesc(e.a)}" target="${xesc(e.b)}"><data key="w">${xesc(e.w)}</data>${e.label ? `<data key="el">${xesc(e.label)}</data>` : ''}</edge>`).join('\n')}\n  </graph>\n</graphml>\n`;
 IO.fromGraphML = src => {
   const d = new DOMParser().parseFromString(src, 'application/xml'); if (d.getElementsByTagName('parsererror').length) throw new Error(t('Błędny plik GraphML.', 'Invalid GraphML file.'));
-  const keys = {}; [...d.getElementsByTagName('key')].forEach(k => { keys[k.getAttribute('id')] = (k.getAttribute('attr.name') || '').toLowerCase(); });
-  const data = el => { const o = {}; [...el.children].filter(c => c.tagName.endsWith('data')).forEach(c => { o[keys[c.getAttribute('key')] || c.getAttribute('key')] = c.textContent.trim(); }); return o; };
+  const keys = Object.create(null); [...d.getElementsByTagName('key')].forEach(k => { keys[k.getAttribute('id')] = (k.getAttribute('attr.name') || '').toLowerCase(); });
+  const data = el => { const o = Object.create(null); [...el.children].filter(c => c.tagName.endsWith('data')).forEach(c => { o[keys[c.getAttribute('key')] || c.getAttribute('key')] = c.textContent.trim(); }); return o; };
   const g = d.getElementsByTagName('graph')[0]; const P = KG.newProject('graph'); P.title = 'GraphML'; P.directed = (g && g.getAttribute('edgedefault')) === 'directed'; const keep = KG.P; KG.P = P; const map = new Map(); let pos = true, anyW = false;
   [...d.getElementsByTagName('node')].forEach(el => { const o = data(el); const n = KG.newNode(+o.x || 0, +o.y || 0, { label: o.label || o.name || el.getAttribute('id') }); if (!('x' in o)) pos = false; map.set(el.getAttribute('id'), n); P.nodes.push(n); });
   [...d.getElementsByTagName('edge')].forEach(el => { const a = map.get(el.getAttribute('source')), b = map.get(el.getAttribute('target')); if (!a || !b) return; const o = data(el); const w = isFinite(+o.weight) && o.weight !== undefined ? +o.weight : 1; if (o.weight !== undefined) anyW = true; P.edges.push(KG.newEdge(a.id, b.id, { w, label: o.label || '' })); });
@@ -1466,7 +1512,7 @@ IO.fromGraphML = src => {
 };
 IO.toJFF = (P = KG.P) => {
   const tm = P.kind === 'tm'; const idx = new Map(P.nodes.map((n, i) => [n.id, i])); let s = `<?xml version="1.0" encoding="UTF-8" standalone="no"?><!--Created with KapiSimGraph (CappySoft.pl)--><structure>\n\t<type>${tm ? 'turing' : 'fa'}</type>\n\t<automaton>\n`;
-  P.nodes.forEach((n, i) => { s += `\t\t<state id="${i}" name="${xesc(n.label)}">\n\t\t\t<x>${n.x}</x>\n\t\t\t<y>${n.y}</y>\n${n.start ? '\t\t\t<initial/>\n' : ''}${n.accept ? '\t\t\t<final/>\n' : ''}\t\t</state>\n`; });
+  P.nodes.forEach((n, i) => { s += `\t\t<state id="${i}" name="${xesc(n.label)}">\n\t\t\t<x>${xesc(n.x)}</x>\n\t\t\t<y>${xesc(n.y)}</y>\n${n.start ? '\t\t\t<initial/>\n' : ''}${n.accept ? '\t\t\t<final/>\n' : ''}\t\t</state>\n`; });
   P.edges.forEach(e => { if (tm) AU().tmRules(e).forEach(r => { const b = x => (x === '_' ? '' : xesc(x)); s += `\t\t<transition>\n\t\t\t<from>${idx.get(e.a)}</from>\n\t\t\t<to>${idx.get(e.b)}</to>\n\t\t\t<read>${b(r.r)}</read>\n\t\t\t<write>${b(r.w)}</write>\n\t\t\t<move>${r.m < 0 ? 'L' : r.m > 0 ? 'R' : 'S'}</move>\n\t\t</transition>\n`; }); else AU().syms(e).forEach(sym => { s += `\t\t<transition>\n\t\t\t<from>${idx.get(e.a)}</from>\n\t\t\t<to>${idx.get(e.b)}</to>\n\t\t\t<read>${xesc(sym)}</read>\n\t\t</transition>\n`; }); });
   return s + '\t</automaton>\n</structure>\n';
 };
@@ -1492,9 +1538,11 @@ IO.reportData = () => {
     return { kind: 'auto', table: tbl, tableTitle: KG.isTM() ? t('Reguły maszyny Turinga', 'Turing machine rules') : t('Tabela przejść', 'Transition table'), words, alphabet: AU().alphabet(), fr, meta, accepted: KG.isTM() ? [] : AU().words(P, 5, 20) }; }
   const p = KG.props(); return { kind: 'graph', table: IO.matrix(), tableTitle: t('Macierz sąsiedztwa', 'Adjacency matrix'), props: p, edges: IO.toEdgeList(), fr, meta, algo: fr && KG.P.run && KG.algo(KG.P.run.algo) };
 };
-IO.toMarkdown = () => { const R = IO.reportData(); const P = KG.P; let s = `# ${P.title}\n\n`; const mdT = T => `| ${T.head.join(' | ')} |\n|${T.head.map(() => ':-:').join('|')}|\n` + T.rows.map(r => `| ${r.join(' | ')} |`).join('\n') + '\n';
-  if (R.kind === 'graph') { s += `${t('Graf', 'Graph')} ${P.directed ? t('skierowany', 'directed') : t('nieskierowany', 'undirected')}${P.weighted ? ', ' + t('ważony', 'weighted') : ''}: n = ${R.props.n}, m = ${R.props.m}.\n\n## ${R.tableTitle}\n\n${mdT(R.table)}\n## ${t('Lista krawędzi', 'Edge list')}\n\n\`\`\`\n${R.edges}\n\`\`\`\n`; if (R.meta && R.meta.result) s += `\n## ${t('Wynik algorytmu', 'Algorithm result')}${R.algo ? ': ' + R.algo.name() : ''}\n\n${R.meta.result}\n`; }
-  else { s += `Σ = {${R.alphabet.join(', ')}}\n\n## ${R.tableTitle}\n\n${mdT(R.table)}`; if (R.words.length) s += `\n## ${t('Testy słów', 'Word tests')}\n\n${mdT({ head: [t('słowo', 'word'), t('oczekiwane', 'expected'), t('wynik', 'result')], rows: R.words })}`; if (R.accepted.length) s += `\n${t('Przykładowe akceptowane słowa', 'Sample accepted words')}: ${R.accepted.join(', ')}\n`; }
+/** ogranicznik bloku kodu dłuższy niż każdy ciąg ` w treści */
+const fence = s => '`'.repeat(Math.max(3, ...(String(s).match(/`+/g) || []).map(x => x.length + 1)));
+IO.toMarkdown = () => { const R = IO.reportData(); const P = KG.P; let s = `# ${md(P.title)}\n\n`; const mdT = T => `| ${T.head.map(md).join(' | ')} |\n|${T.head.map(() => ':-:').join('|')}|\n` + T.rows.map(r => `| ${r.map(md).join(' | ')} |`).join('\n') + '\n';
+  if (R.kind === 'graph') { s += `${t('Graf', 'Graph')} ${P.directed ? t('skierowany', 'directed') : t('nieskierowany', 'undirected')}${P.weighted ? ', ' + t('ważony', 'weighted') : ''}: n = ${R.props.n}, m = ${R.props.m}.\n\n## ${R.tableTitle}\n\n${mdT(R.table)}\n## ${t('Lista krawędzi', 'Edge list')}\n\n${fence(R.edges)}\n${R.edges}\n${fence(R.edges)}\n`; if (R.meta && R.meta.result) s += `\n## ${t('Wynik algorytmu', 'Algorithm result')}${R.algo ? ': ' + R.algo.name() : ''}\n\n${md(R.meta.result)}\n`; }
+  else { s += `Σ = {${md(R.alphabet.join(', '))}}\n\n## ${R.tableTitle}\n\n${mdT(R.table)}`; if (R.words.length) s += `\n## ${t('Testy słów', 'Word tests')}\n\n${mdT({ head: [t('słowo', 'word'), t('oczekiwane', 'expected'), t('wynik', 'result')], rows: R.words })}`; if (R.accepted.length) s += `\n${t('Przykładowe akceptowane słowa', 'Sample accepted words')}: ${md(R.accepted.join(', '))}\n`; }
   return s + `\n---\nKapiSimGraph · © 2026 CappySoft.pl\n`; };
 const png = async (svg, scale = 2) => { const c = await O().svgToCanvas(svg, scale); return { png: await O().pngBytes(c), w: c.width / scale, h: c.height / scale }; };
 IO.toDocx = async (o = {}) => { const R = IO.reportData(); const P = KG.P; const B = [{ k: 'h1', text: P.title }, { k: 'p', text: `KapiSimGraph · ${new Date().toLocaleDateString(KG.lang === 'en' ? 'en-GB' : 'pl-PL')}` }];
@@ -1546,7 +1594,9 @@ IO.print = (o = {}) => { const R = IO.reportData(); const svgs = [KG.svg({ mono:
 const { t, esc, $, $$ } = KG;
 const UI = KG.ui = {}; const ED = () => KG.ed;
 
-KG.prefs = (() => { try { return JSON.parse(localStorage.getItem('kapisimgraph.prefs')) || {}; } catch (e) { return {}; } })();
+const str = v => typeof v === 'string', numIn = (a, b) => v => typeof v === 'number' && v >= a && v <= b;
+const PREFS = { tab_graph: ['algo', 'repr', 'props', null], tab_auto: ['sim', 'tests', 'trans', 'table', null], genKind: str, genN: numIn(2, 30), regex: str, simWord: str, speed: numIn(1, 10), lastExport: str, expOpts: KG.OUT_OPTS, printOpts: KG.OUT_OPTS };
+KG.prefs = (() => { try { return KG.cleanPrefs(JSON.parse(localStorage.getItem('kapisimgraph.prefs')), PREFS); } catch (e) { return {}; } })();
 KG.savePrefs = () => { try { localStorage.setItem('kapisimgraph.prefs', JSON.stringify(KG.prefs)); } catch (e) { } };
 
 /* ---------- powiadomienia, menu, okna ---------- */
@@ -1607,7 +1657,7 @@ UI.renderLeft = () => {
   if (auto) h += `<div class="ls"><div class="ls-h">${t('Rodzaj', 'Type')}</div><div class="seg col">${KINDS().map(([k, l]) => `<button class="${P.kind === k ? 'on' : ''}" data-kind="${k}">${esc(l)}</button>`).join('')}</div>${P.kind === 'tm' ? `<p class="hint">${t('Reguła: <code>czytaj→pisz,ruch</code>, np. <code>1→0,L</code>. Ruch: L, R, S. Pusta komórka: <code>_</code>. Kilka reguł na jednej strzałce oddziel <code>|</code>.', 'Rule: <code>read→write,move</code>, e.g. <code>1→0,L</code>. Move: L, R, S. Blank: <code>_</code>. Separate several rules on one arrow with <code>|</code>.')}</p>` : `<p class="hint">${t('Symbole na strzałce rozdziel przecinkami, np. <code>a,b</code>. Przejście puste: <code>ε</code>.', 'Separate symbols with commas, e.g. <code>a,b</code>. Empty move: <code>ε</code>.')}</p>`}</div>`;
   else h += `<div class="ls"><div class="ls-h">${t('Graf', 'Graph')}</div><label class="sw-row"><input type="checkbox" data-gp="directed"${P.directed ? ' checked' : ''}> ${t('skierowany (strzałki)', 'directed (arrows)')}</label><label class="sw-row"><input type="checkbox" data-gp="weighted"${P.weighted ? ' checked' : ''}> ${t('ważony (wagi krawędzi)', 'weighted (edge weights)')}</label><label class="sw-row"><input type="checkbox" data-gp="allowLoops"${P.allowLoops ? ' checked' : ''}> ${t('pętle i krawędzie wielokrotne', 'loops and multiple edges')}</label><div class="fld"><span>${t('Nazwy nowych wierzchołków', 'New vertex names')}</span><div class="seg"><button class="${P.labels !== 'abc' ? 'on' : ''}" data-lab="num">0, 1, 2</button><button class="${P.labels === 'abc' ? 'on' : ''}" data-lab="abc">A, B, C</button></div></div></div>
 <div class="ls"><div class="ls-h">${t('Ułóż', 'Arrange')}</div><div class="lay">${LAYOUTS().map(([k, l, ic]) => `<button class="btn xs" data-lay="${k}" title="${esc(l)}">${ic} ${esc(l)}</button>`).join('')}</div></div>
-<div class="ls"><div class="ls-h">${t('Generator', 'Generator')}</div><div class="gen"><select data-gen="kind">${KG.GEN().map(([k, l]) => `<option value="${k}"${KG.prefs.genKind === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><input type="number" data-gen="n" min="2" max="30" value="${KG.prefs.genN || 6}"><button class="btn sm pri" data-act="gen">🎲</button></div></div>`;
+<div class="ls"><div class="ls-h">${t('Generator', 'Generator')}</div><div class="gen"><select data-gen="kind">${KG.GEN().map(([k, l]) => `<option value="${k}"${KG.prefs.genKind === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><input type="number" data-gen="n" min="2" max="30" value="${esc(KG.prefs.genN || 6)}"><button class="btn sm pri" data-act="gen">🎲</button></div></div>`;
   $('#left').innerHTML = h;
 };
 function leftEvents() {
@@ -1632,7 +1682,7 @@ UI.renderSide = () => {
     const e = E[0]; const a = KG.node(e.a), b = KG.node(e.b);
     h += `<div class="ins-title"><b>${KG.isAuto() ? t('Przejście', 'Transition') : t('Krawędź', 'Edge')} ${esc(a.label)} ${P.directed ? '→' : '–'} ${esc(b.label)}</b></div><div class="ins-sec">`;
     if (KG.isAuto()) h += `<label class="fld"><span>${KG.isTM() ? t('Reguły (czytaj→pisz,ruch)', 'Rules (read→write,move)') : t('Symbole (po przecinku, ε = puste)', 'Symbols (comma separated, ε = empty)')}</span><input data-ep="label" class="mono" value="${esc(e.label)}"></label>${KG.isTM() ? '' : `<div class="row">${['ε', ...KG.au.alphabet()].slice(0, 8).map(s => `<button class="btn xs mono" data-sym="${esc(s)}">+${esc(s)}</button>`).join('')}</div>`}`;
-    else if (P.weighted) h += `<label class="fld"><span>${t('Waga', 'Weight')}</span><input data-ep="w" type="number" step="any" value="${e.w}"></label><div class="row">${[1, 2, 3, 5, 10].map(v => `<button class="btn xs" data-w="${v}">${v}</button>`).join('')}</div>`;
+    else if (P.weighted) h += `<label class="fld"><span>${t('Waga', 'Weight')}</span><input data-ep="w" type="number" step="any" value="${esc(e.w)}"></label><div class="row">${[1, 2, 3, 5, 10].map(v => `<button class="btn xs" data-w="${v}">${v}</button>`).join('')}</div>`;
     else h += `<p class="hint">${t('Graf nieważony – włącz „ważony”, aby nadać wagi.', 'Unweighted graph – enable “weighted” to set weights.')}</p>`;
     h += `<div class="row">${P.directed ? `<button class="btn sm" data-act="rev">⇄ ${t('Odwróć', 'Reverse')}</button>` : ''}<button class="btn sm danger" data-act="del">🗑 ${t('Usuń', 'Delete')}</button></div></div>`;
   } else if (N.length + E.length > 1) h += `<div class="ins-title"><b>${t('Zaznaczono', 'Selected')}: ${N.length} + ${E.length}</b></div><div class="ins-sec"><button class="btn sm danger" data-act="del">🗑 ${t('Usuń', 'Delete')}</button></div>`;
@@ -1659,7 +1709,7 @@ function sideEvents() {
 }
 
 /* ---------- okna: generator, tekst, regex ---------- */
-UI.genDlg = () => { const m = UI.modal(`<div class="mh">🎲 ${t('Generuj graf', 'Generate a graph')}<button class="btn xs ghost" data-close>✕</button></div><div class="mb"><div class="gen-grid">${KG.GEN().map(([k, l]) => `<button class="btn" data-g="${k}">${esc(l)}</button>`).join('')}</div><label class="fld"><span>${t('Liczba wierzchołków', 'Number of vertices')}</span><input type="number" class="big" min="2" max="30" value="${KG.prefs.genN || 6}" data-n></label><label class="sw-row"><input type="checkbox" data-dir${KG.P.directed ? ' checked' : ''}> ${t('skierowany', 'directed')}</label> <label class="sw-row"><input type="checkbox" data-wei${KG.P.weighted !== false ? ' checked' : ''}> ${t('losowe wagi 1–9', 'random weights 1–9')}</label></div>`, 'small');
+UI.genDlg = () => { const m = UI.modal(`<div class="mh">🎲 ${t('Generuj graf', 'Generate a graph')}<button class="btn xs ghost" data-close>✕</button></div><div class="mb"><div class="gen-grid">${KG.GEN().map(([k, l]) => `<button class="btn" data-g="${k}">${esc(l)}</button>`).join('')}</div><label class="fld"><span>${t('Liczba wierzchołków', 'Number of vertices')}</span><input type="number" class="big" min="2" max="30" value="${esc(KG.prefs.genN || 6)}" data-n></label><label class="sw-row"><input type="checkbox" data-dir${KG.P.directed ? ' checked' : ''}> ${t('skierowany', 'directed')}</label> <label class="sw-row"><input type="checkbox" data-wei${KG.P.weighted !== false ? ' checked' : ''}> ${t('losowe wagi 1–9', 'random weights 1–9')}</label></div>`, 'small');
   m.addEventListener('click', ev => { const b = ev.target.closest('[data-g]'); if (!b) return; const n = Math.max(2, Math.min(30, +m.querySelector('[data-n]').value || 6)); const P = KG.generate(b.dataset.g, n, { directed: m.querySelector('[data-dir]').checked, weighted: m.querySelector('[data-wei]').checked }); UI.closeModal(); KG.app.loadProject(P); setTimeout(() => ED().fit(), 20); }); };
 UI.textDlg = () => {
   const cur = KG.io.toEdgeList();
@@ -1702,7 +1752,7 @@ UI.start = (first) => {
 <div class="st-sec">${t('Grafy – przykłady z algorytmami', 'Graphs – examples with algorithms')}</div><div class="st-grid">${KG.TEMPLATES.filter(x => x.mode === 'graph').map(card).join('')}</div>
 <div class="st-sec">${t('Automaty i maszyny Turinga', 'Automata and Turing machines')}</div><div class="st-grid">${KG.TEMPLATES.filter(x => x.mode === 'auto').map(card).join('')}</div>
 <div class="st-row"><button class="btn" data-act="open">📂 ${t('Otwórz plik…', 'Open file…')}</button><button class="btn" data-act="gen">🎲 ${t('Generuj graf…', 'Generate a graph…')}</button><button class="btn" data-act="regex">🧩 ${t('Automat z wyrażenia regularnego…', 'Automaton from a regex…')}</button>${KG.app.hasAutosave() && first ? `<button class="btn pri" data-act="continue">↩ ${t('Wróć do ostatniej pracy', 'Continue last work')}</button>` : ''}</div>
-${recent.length ? `<div class="st-sec">${t('Ostatnie projekty', 'Recent projects')}</div><div class="st-recent">${recent.map((r, i) => `<button data-recent="${i}"><b>${esc(r.title)}</b><span>${esc(new Date(r.at).toLocaleString(KG.lang === 'en' ? 'en-GB' : 'pl-PL'))} · ${r.n}</span></button>`).join('')}</div>` : ''}<div class="st-foot">© 2026 CappySoft.pl</div></div>`, 'startm' + (first ? ' sticky' : ''));
+${recent.length ? `<div class="st-sec">${t('Ostatnie projekty', 'Recent projects')}</div><div class="st-recent">${recent.map((r, i) => `<button data-recent="${i}"><b>${esc(r.title)}</b><span>${esc(new Date(r.at).toLocaleString(KG.lang === 'en' ? 'en-GB' : 'pl-PL'))} · ${esc(r.n)}</span></button>`).join('')}</div>` : ''}<div class="st-foot">© 2026 CappySoft.pl</div></div>`, 'startm' + (first ? ' sticky' : ''));
   m.addEventListener('click', ev => {
     const tp = ev.target.closest('[data-tpl]'); if (tp) { UI.closeModal(); KG.app.newProject(KG.template(tp.dataset.tpl)); return; }
     const nw = ev.target.closest('[data-new]'); if (nw) { UI.closeModal(); KG.app.newProject(null, nw.dataset.new); return; }
@@ -1757,15 +1807,15 @@ UI.pick = null;
 UI.picked = id => { const k = UI.pick; UI.pick = null; $('#stage').classList.remove('picking'); if (id && k) UI.setRun(k, id); else KG.render(); };
 UI.pickMarks = () => {
   if (KG.isAuto() || tab !== 'algo') return ''; const r = KG.P.run || {}; let s = '';
-  const mk = (id, txt, col) => { const n = KG.node(id); if (!n) return ''; return `<g pointer-events="none"><rect x="${n.x - 16}" y="${n.y + KG.R + 4}" width="32" height="16" rx="8" fill="${col}"/><text x="${n.x}" y="${n.y + KG.R + 16}" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">${txt}</text></g>`; };
+  const mk = (id, txt, col) => { const n = KG.node(id); if (!n) return ''; const x = +n.x || 0, y = +n.y || 0; return `<g pointer-events="none"><rect x="${x - 16}" y="${y + KG.R + 4}" width="32" height="16" rx="8" fill="${col}"/><text x="${x}" y="${y + KG.R + 16}" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">${txt}</text></g>`; };
   return mk(r.src, 'START', '#7c3aed') + mk(r.dst, t('CEL', 'GOAL'), '#dc2626');
 };
 
 /* ---------- algorytm ---------- */
-const ctrl = () => { const p = PL(); const has = p.has(); return `<div class="pl-ctrl"><button class="btn sm" data-pl="first" ${has ? '' : 'disabled'} title="${t('Na początek', 'To start')}">⏮</button><button class="btn sm" data-pl="prev" ${has ? '' : 'disabled'} title="←">⏪</button><button class="btn sm pri" data-pl="play">${p.playing ? '⏸' : '▶'}</button><button class="btn sm" data-pl="next" ${has ? '' : 'disabled'} title="→">⏩</button><button class="btn sm" data-pl="last" ${has ? '' : 'disabled'} title="${t('Na koniec', 'To end')}">⏭</button><input type="range" min="1" max="10" value="${p.speed()}" data-pl="speed" title="${t('Szybkość', 'Speed')}"><span class="pl-n">${has ? `${p.i + 1}/${p.frames.length}` : ''}</span>${has ? `<button class="btn xs ghost" data-pl="stop" title="${t('Zakończ animację', 'Stop animation')}">✕</button>` : ''}</div>`; };
+const ctrl = () => { const p = PL(); const has = p.has(); return `<div class="pl-ctrl"><button class="btn sm" data-pl="first" ${has ? '' : 'disabled'} title="${t('Na początek', 'To start')}">⏮</button><button class="btn sm" data-pl="prev" ${has ? '' : 'disabled'} title="←">⏪</button><button class="btn sm pri" data-pl="play">${p.playing ? '⏸' : '▶'}</button><button class="btn sm" data-pl="next" ${has ? '' : 'disabled'} title="→">⏩</button><button class="btn sm" data-pl="last" ${has ? '' : 'disabled'} title="${t('Na koniec', 'To end')}">⏭</button><input type="range" min="1" max="10" value="${esc(p.speed())}" data-pl="speed" title="${t('Szybkość', 'Speed')}"><span class="pl-n">${has ? `${p.i + 1}/${p.frames.length}` : ''}</span>${has ? `<button class="btn xs ghost" data-pl="stop" title="${t('Zakończ animację', 'Stop animation')}">✕</button>` : ''}</div>`; };
 const dsHtml = ds => (ds || []).map(d => d.mat ? `<div class="ds"><div class="ds-h">${esc(d.t)}</div><table class="mx"><tr><th></th>${d.mat.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${d.mat.rows.map(r => `<tr><th>${esc(r[0])}</th>${r.slice(1).map(c => `<td class="${c.hl ? 'hl' : ''}${c.k ? ' k' : ''}">${esc(c.v)}</td>`).join('')}</tr>`).join('')}</table></div>` : d.table ? `<div class="ds"><div class="ds-h">${esc(d.t)}</div><table class="dt"><tr>${d.table.map(r => `<th>${esc(r[0])}</th>`).join('')}</tr><tr>${d.table.map(r => `<td>${esc(r[1])}</td>`).join('')}</tr></table></div>` : `<div class="ds"><div class="ds-h">${esc(d.t)}</div><div class="ds-v">${d.v.length ? d.v.map(x => `<span>${esc(x)}</span>`).join('') : '<i>∅</i>'}</div></div>`).join('');
 function algoPanel() {
-  const r = KG.P.run || {}; const a = KG.algo(r.algo || 'bfs') || KG.ALGOS[0]; const opts = KG.sorted().map(n => `<option value="${n.id}">${esc(n.label)}</option>`).join(''); const fr = PL().frame(); const code = a.code();
+  const r = KG.P.run || {}; const a = KG.algo(r.algo || 'bfs') || KG.ALGOS[0]; const opts = KG.sorted().map(n => `<option value="${esc(n.id)}">${esc(n.label)}</option>`).join(''); const fr = PL().frame(); const code = a.code();
   const sel = (k, need) => need ? `<div class="pickr"><span>${k === 'src' ? '🟣 ' + t('start', 'start') : '🏁 ' + t('cel', 'goal')}${need === 2 ? ' <small>(' + t('opcj.', 'opt.') + ')</small>' : ''}</span><select data-run="${k}"><option value="">–</option>${opts}</select><button class="btn xs${UI.pick === k ? ' on' : ''}" data-pick="${k}" title="${t('Kliknij wierzchołek na rysunku', 'Click a vertex on the drawing')}">🎯</button></div>` : '';
   const prob = KG.algoProblem(a, KG.P, r);
   let h = `<div class="algo"><div class="al-l"><select class="al-sel" data-run="algo">${KG.ALGO_GROUPS().map(([g, gl]) => `<optgroup label="${esc(gl)}">${KG.ALGOS.filter(x => x.grp === g).map(x => `<option value="${x.id}"${x.id === a.id ? ' selected' : ''}>${esc(x.name())}</option>`).join('')}</optgroup>`).join('')}</select><p class="al-info">${esc(a.info())}</p>${sel('src', a.needs.src)}${sel('dst', a.needs.dst)}${prob ? `<div class="iss warn sm">${esc(prob)}</div>` : ''}<button class="btn pri wide" data-pl="run" ${prob ? 'disabled' : ''}>▶ ${PL().has() ? t('Od nowa', 'Restart') : t('Uruchom', 'Run')}</button>${ctrl()}</div>
@@ -1781,8 +1831,8 @@ function reprPanel() {
   const P = KG.P; const N = KG.sorted(); const ix = new Map(N.map((n, i) => [n.id, i])); const M = N.map(() => N.map(() => 0));
   for (const e of P.edges) { const v = P.weighted ? e.w : 1; M[ix.get(e.a)][ix.get(e.b)] = P.weighted ? v : M[ix.get(e.a)][ix.get(e.b)] + 1; if (!P.directed) M[ix.get(e.b)][ix.get(e.a)] = P.weighted ? v : (e.a === e.b ? M[ix.get(e.b)][ix.get(e.a)] : M[ix.get(e.b)][ix.get(e.a)] + 1); }
   const A = KG.adj();
-  return `<div class="repr"><div class="ds"><div class="ds-h">${t('Macierz sąsiedztwa', 'Adjacency matrix')}${P.weighted ? ' (' + t('wagi', 'weights') + ')' : ''}</div>${N.length ? `<table class="mx">${'<tr><th></th>' + N.map(n => `<th>${esc(n.label)}</th>`).join('') + '</tr>'}${N.map((n, i) => `<tr><th>${esc(n.label)}</th>${M[i].map(v => `<td class="${v ? 'nz' : ''}">${v}</td>`).join('')}</tr>`).join('')}</table>` : '<i>∅</i>'}</div>
-<div class="ds"><div class="ds-h">${t('Listy sąsiedztwa', 'Adjacency lists')}</div><div class="alist">${N.map(n => `<div><b>${esc(n.label)}</b> → ${A.get(n.id).map(x => esc(KG.node(x.to).label) + (P.weighted ? `<sub>${x.w}</sub>` : '')).join(', ') || '∅'}</div>`).join('')}</div></div>
+  return `<div class="repr"><div class="ds"><div class="ds-h">${t('Macierz sąsiedztwa', 'Adjacency matrix')}${P.weighted ? ' (' + t('wagi', 'weights') + ')' : ''}</div>${N.length ? `<table class="mx">${'<tr><th></th>' + N.map(n => `<th>${esc(n.label)}</th>`).join('') + '</tr>'}${N.map((n, i) => `<tr><th>${esc(n.label)}</th>${M[i].map(v => `<td class="${v ? 'nz' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</table>` : '<i>∅</i>'}</div>
+<div class="ds"><div class="ds-h">${t('Listy sąsiedztwa', 'Adjacency lists')}</div><div class="alist">${N.map(n => `<div><b>${esc(n.label)}</b> → ${A.get(n.id).map(x => esc(KG.node(x.to).label) + (P.weighted ? `<sub>${esc(x.w)}</sub>` : '')).join(', ') || '∅'}</div>`).join('')}</div></div>
 <div class="ds"><div class="ds-h">${t('Lista krawędzi', 'Edge list')}</div><pre class="elist">${esc(KG.io.toEdgeList())}</pre><button class="btn xs" data-act="text">📝 ${t('Edytuj jako tekst', 'Edit as text')}</button> <button class="btn xs" data-act="copym">📋 ${t('Kopiuj macierz', 'Copy matrix')}</button></div></div>`;
 }
 KG.props = (P = KG.P) => {
@@ -1911,12 +1961,12 @@ APP.autosave = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { loc
 APP.saveView = () => APP.autosave();
 APP.hasAutosave = () => { try { return !!localStorage.getItem(AUTO); } catch (e) { return false; } };
 APP.savedLabel = () => (APP.autoAt ? `✓ ${t('autozapis', 'autosaved')} ${APP.autoAt.toLocaleTimeString(KG.lang === 'en' ? 'en-GB' : 'pl-PL', { hour: '2-digit', minute: '2-digit' })}` : '');
-APP.recent = () => { try { return JSON.parse(localStorage.getItem(RECENT)) || []; } catch (e) { return []; } };
+APP.recent = () => { try { const L = JSON.parse(localStorage.getItem(RECENT)); return Array.isArray(L) ? L.filter(r => r && typeof r.title === 'string' && typeof r.data === 'string') : []; } catch (e) { return []; } };
 APP.addRecent = () => { try { const data = serialize(); if (data.length > 2500000) return; const L = APP.recent().filter(r => r.title !== KG.P.title); L.unshift({ title: KG.P.title, at: Date.now(), n: KG.P.nodes.length + (KG.P.mode === 'auto' ? ' ' + t('stanów', 'states') : ' ' + t('wierzch.', 'vertices')), data }); localStorage.setItem(RECENT, JSON.stringify(L.slice(0, 5))); } catch (e) { } };
-APP.openRecent = i => { const r = APP.recent()[i]; if (r) APP.loadProject(JSON.parse(r.data)); };
+APP.openRecent = i => { const r = APP.recent()[i]; if (!r) return; let P = null; try { P = JSON.parse(r.data); } catch (e) { /* uszkodzony wpis: komunikat z loadProject */ } APP.loadProject(P); };
 
 APP.init = () => {
-  KG.lang = Q.get('lang') || KG.prefs.lang || ((navigator.language || 'pl').startsWith('pl') ? 'pl' : 'en'); document.documentElement.lang = KG.lang;
+  KG.lang = KG.oneOf(Q.get('lang'), ['pl', 'en'], '') || KG.prefs.lang || ((navigator.language || 'pl').startsWith('pl') ? 'pl' : 'en'); document.documentElement.lang = KG.lang;
   if (Q.get('dark') === '1' || (Q.get('dark') !== '0' && KG.prefs.dark)) document.body.classList.add('dark');
   $('#logo').innerHTML = KG.LOGO(30);
   let P = null; try { P = JSON.parse(localStorage.getItem(AUTO)); if (P) P = KG.normalize(P); } catch (e) { P = null; }
