@@ -1,4 +1,4 @@
-/* KapiSimGraph · przykłady (grafy i automaty) oraz generatory grafów */
+/* CappySimGraph · przykłady (grafy i automaty) oraz generatory grafów */
 'use strict';
 (function () {
 const { t } = KG;

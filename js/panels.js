@@ -1,4 +1,4 @@
-/* KapiSimGraph · panel dolny: algorytm (pseudokod, struktury danych, odtwarzacz), reprezentacje, właściwości;
+/* CappySimGraph · panel dolny: algorytm (pseudokod, struktury danych, odtwarzacz), reprezentacje, właściwości;
    dla automatów: symulacja słowa, testy słów, przekształcenia, tabela przejść */
 'use strict';
 (function () {

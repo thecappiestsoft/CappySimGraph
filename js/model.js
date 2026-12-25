@@ -1,8 +1,8 @@
-/* KapiSimGraph · model: graf albo automat (wierzchołki/stany, krawędzie/przejścia), historia zmian */
+/* CappySimGraph · model: graf albo automat (wierzchołki/stany, krawędzie/przejścia), historia zmian */
 'use strict';
 (function () {
 const { t, uid, plain, own, isObj, text, oneOf, safeId, uniqueIds, num } = KG;
-KG.FORMAT = 'KapiSimGraph'; KG.VERSION = 1; KG.EXT = '.KapiSimGraph'; KG.R = 22;
+KG.FORMAT = 'KapiSimGraph'; KG.VERSION = 1; KG.EXT = '.CappySimGraph'; KG.R = 22;
 /** mode: 'graph' (graf) albo 'auto' (automat); kind automatu: 'dfa' | 'nfa' | 'tm' */
 KG.newProject = (mode = 'graph', kind = 'dfa') => ({ format: KG.FORMAT, version: KG.VERSION, title: mode === 'graph' ? t('Nowy graf', 'New graph') : t('Nowy automat', 'New automaton'), mode, kind, directed: mode === 'auto', weighted: mode === 'graph', labels: 'num', nodes: [], edges: [], words: [], run: {}, view: null });
 KG.node = id => KG.P.nodes.find(n => n.id === id) || null;
@@ -38,7 +38,7 @@ const weight = v => { v = isObj(v) || Array.isArray(v) ? NaN : +v; return isFini
 const flags = (o, L) => { for (const k of L) if (own(o, k)) o[k] = !!o[k]; return o; };
 /** projekt z pliku, importu albo pamięci przeglądarki: sprawdzona kopia (typy, wartości z listy, identyfikatory razem z odwołaniami) */
 KG.normalize = P => {
-  if (!P || P.format !== KG.FORMAT || !Array.isArray(P.nodes)) throw new Error(t('To nie jest plik KapiSimGraph.', 'This is not a KapiSimGraph file.'));
+  if (!P || P.format !== KG.FORMAT || !Array.isArray(P.nodes)) throw new Error(t('To nie jest plik CappySimGraph.', 'This is not a CappySimGraph file.'));
   P = plain(P); P.mode = oneOf(P.mode, ['graph', 'auto'], 'graph'); P.kind = oneOf(P.kind, ['dfa', 'nfa', 'tm'], 'dfa');
   P = flags(Object.assign(KG.newProject(P.mode, P.kind), P), ['directed', 'weighted', 'allowLoops', 'multi']); const ids = new Set();
   P.title = text(P.title); P.version = num(P.version, KG.VERSION); P.labels = oneOf(P.labels, ['num', 'abc'], 'num');

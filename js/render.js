@@ -1,4 +1,4 @@
-/* KapiSimGraph · rysowanie: wierzchołki i stany, krawędzie proste, łukowe i pętle, wagi, stany algorytmu, SVG do eksportu */
+/* CappySimGraph · rysowanie: wierzchołki i stany, krawędzie proste, łukowe i pętle, wagi, stany algorytmu, SVG do eksportu */
 'use strict';
 (function () {
 const { esc, F } = KG; const R = () => KG.R;

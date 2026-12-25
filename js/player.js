@@ -1,4 +1,4 @@
-/* KapiSimGraph · odtwarzacz klatek (algorytmy grafowe i symulacja automatów): krok w przód i w tył, odtwarzanie, szybkość */
+/* CappySimGraph · odtwarzacz klatek (algorytmy grafowe i symulacja automatów): krok w przód i w tył, odtwarzanie, szybkość */
 'use strict';
 (function () {
 const PL = KG.player = { frames: [], i: 0, timer: 0, meta: null };

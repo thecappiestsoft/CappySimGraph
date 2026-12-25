@@ -1,4 +1,4 @@
-"""Testy KapiSimGraph w prawdziwej przeglądarce (Playwright + Chromium).
+"""Testy CappySimGraph w prawdziwej przeglądarce (Playwright + Chromium).
 Użycie: python3 tools/test.py [--out katalog]
 Sprawdza: wyniki algorytmów grafowych (porównanie z niezależnymi obliczeniami), automaty (DFA, NFA, minimalizacja, wyrażenia regularne,
 maszyna Turinga), mysz (wierzchołki, krawędzie, wagi, przesuwanie), panel algorytmu i symulacji, druk czarno-biały, eksporty i importy."""
@@ -121,7 +121,7 @@ with sync_playwright() as p:
                 E(f"const f = KG.io.formats().find(x => x.id === '{fid}'); await f.run({{ scale: 1, title: true, mono: false, frame: true }});")
             d = dl.value; path = os.path.join(OUT, prefix + fid + KG_EXT(fid)); d.save_as(path); files[prefix + fid] = path
         return ids
-    KG_EXT = lambda fid: {'ksg': '.KapiSimGraph', 'png': '.png', 'svg': '.svg', 'pdf': '.pdf', 'docx': '.docx', 'pptx': '.pptx', 'md': '.md', 'dot': '.dot', 'jff': '.jff', 'graphml': '.graphml', 'txt': '.txt', 'csv': '.csv'}[fid]
+    KG_EXT = lambda fid: {'ksg': '.CappySimGraph', 'png': '.png', 'svg': '.svg', 'pdf': '.pdf', 'docx': '.docx', 'pptx': '.pptx', 'md': '.md', 'dot': '.dot', 'jff': '.jff', 'graphml': '.graphml', 'txt': '.txt', 'csv': '.csv'}[fid]
     g_ids = export_all('cities', 'g-'); home(); a_ids = export_all('endab', 'a-')
     for k, path in files.items(): ok(os.path.getsize(path) > 100, f'{k}: {os.path.getsize(path)} B')
     from pypdf import PdfReader
@@ -136,7 +136,7 @@ with sync_playwright() as p:
         with open(files[k], 'rb') as fh: data = list(fh.read())
         return E(f"await KG.io.openFile(new File([new Uint8Array({json.dumps(data)})], '{name}')); return [KG.P.mode, KG.P.kind, KG.P.nodes.length, KG.P.edges.length, KG.P.directed, KG.P.weighted, KG.P.weighted ? KG.P.edges.reduce((s, e) => s + e.w, 0) : 0];")
     ref = [ 'graph', 'dfa', 9, 15, False, True, 3505 ]
-    for k, nm in [('g-ksg', 'x.KapiSimGraph'), ('g-txt', 'x.txt'), ('g-dot', 'x.dot'), ('g-graphml', 'x.graphml'), ('g-csv', 'x.csv')]:
+    for k, nm in [('g-ksg', 'x.CappySimGraph'), ('g-txt', 'x.txt'), ('g-dot', 'x.dot'), ('g-graphml', 'x.graphml'), ('g-csv', 'x.csv')]:
         r = reopen(k, nm); ok(r == ref, f'import {nm}: {r}')
     r = E(RUN + "return run('dijkstra', 'Szczecin').dist.Lublin;"); ok(r == 720, 'po imporcie CSV Dijkstra nadal daje 720')
     r = reopen('a-jff', 'x.jff'); ok(r[:4] == ['auto', 'nfa', 3, 3], f'import JFLAP (.jff) {r[:4]}'); ok(E("return ['ab', 'bab', 'ba'].map(w => KG.au.accepts(w));") == [True, True, False], 'automat z JFLAP działa')

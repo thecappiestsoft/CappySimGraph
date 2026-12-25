@@ -1,4 +1,4 @@
-/* KapiSimGraph · algorytmy grafowe krok po kroku. Każdy algorytm zapisuje listę klatek:
+/* CappySimGraph · algorytmy grafowe krok po kroku. Każdy algorytm zapisuje listę klatek:
    { line (wiersz pseudokodu), n (stany wierzchołków), e (stany krawędzi), b (plakietki), l (napisy krawędzi), ds (struktury danych), msg } */
 'use strict';
 (function () {

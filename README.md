@@ -1,12 +1,12 @@
-# 🦫 KapiSimGraph
+# 🦫 CappySimGraph
 
-🌐 **Opis, zrzuty ekranu i wskazówki dla nauczycieli:** [KapiSimGraph na CappySoft.pl](https://cappysoft.pl/2026/12/18/kapisimgraph/)
+🌐 **Opis, zrzuty ekranu i wskazówki dla nauczycieli:** [CappySimGraph na CappySoft.pl](https://cappysoft.pl/2026/12/18/kapisimgraph/)
 
 **Grafy i automaty z symulacją, w przeglądarce.** Rysujesz graf myszą, wybierasz algorytm i oglądasz krok po kroku, jak działa. Przy każdym kroku widać kolory na rysunku, podświetlony wiersz pseudokodu i zawartość kolejki, stosu albo tablicy odległości. W drugim trybie budujesz automaty skończone i maszyny Turinga i sprawdzasz, jak czytają słowa.
 
-Program jest pomyślany dla uczniów (algorytmika, matura z informatyki, olimpiady) i nauczycieli. Działa bez instalacji i bez internetu. Jest podpięty do kursu **KapiPasta – Algorytmy**.
+Program jest pomyślany dla uczniów (algorytmika, matura z informatyki, olimpiady) i nauczycieli. Działa bez instalacji i bez internetu. Jest podpięty do kursu **CappyPasta – Algorytmy**.
 
-👉 **Uruchom:** otwórz `index.html` albo jednoplikową wersję `dist/KapiSimGraph.html`.
+👉 **Uruchom:** otwórz `index.html` albo jednoplikową wersję `dist/CappySimGraph.html`.
 
 ---
 
@@ -67,17 +67,17 @@ Każdy krok ma opis słowny, podświetlony wiersz pseudokodu, stan struktur dany
   - automat z kawą.
 - Maszyny Turinga: +1 w systemie dwójkowym, palindromy.
 
-Adres `index.html?template=cities&run=1` otwiera przykład i od razu uruchamia jego algorytm (`&algo=prim&src=A&dst=F` wybiera algorytm i wierzchołki; parametry można też podać po `#`). Z `&embed=1` program działa w trybie osadzonym w kursie KapiPasta – Algorytmy: nie zapisuje projektu ani listy ostatnich, a Esc zamyka okno laboratorium.
+Adres `index.html?template=cities&run=1` otwiera przykład i od razu uruchamia jego algorytm (`&algo=prim&src=A&dst=F` wybiera algorytm i wierzchołki; parametry można też podać po `#`). Z `&embed=1` program działa w trybie osadzonym w kursie CappyPasta – Algorytmy: nie zapisuje projektu ani listy ostatnich, a Esc zamyka okno laboratorium.
 
 ## Zapis, eksport, import i druk
 
 | Rodzaj | Formaty |
 |---|---|
-| Projekt | **`.KapiSimGraph`** (JSON) z autozapisem i listą ostatnich projektów |
+| Projekt | **`.CappySimGraph`** (JSON) z autozapisem i listą ostatnich projektów |
 | Obrazy | PNG, SVG, z bieżącym krokiem animacji |
 | Dokumenty | PDF (rysunek i tabela), **Word – sprawozdanie** (rysunek, macierz albo tabela przejść, testy słów, wynik i pseudokod algorytmu), PowerPoint, Markdown |
 | Inne programy | **Graphviz DOT**, **GraphML** (yEd, Gephi), **JFLAP `.jff`** (automaty i maszyny Turinga), lista krawędzi, macierz sąsiedztwa CSV |
-| Import | `.KapiSimGraph`, DOT, GraphML, JFLAP, lista krawędzi lub macierz (`.txt`), CSV |
+| Import | `.CappySimGraph`, DOT, GraphML, JFLAP, lista krawędzi lub macierz (`.txt`), CSV |
 
 **🖨️ Druk** obejmuje rysunek, opcjonalnie macierz albo tabelę przejść i bieżący krok algorytmu z opisem. Tryb **🖤 oszczędzania tuszu** daje czarne linie i białe tła, a stany algorytmu rozróżnia grubością i przerywaniem linii oraz odcieniami szarości. Jest on widoczny w podglądzie.
 
@@ -100,7 +100,7 @@ Adres `index.html?template=cities&run=1` otwiera przykład i od razu uruchamia j
 
 Czysty JavaScript bez bibliotek i bez kroku budowania.
 
-- `js/kapi-office.js`: wspólny moduł KapiOffice (DOCX, PDF, PPTX, XLSX, ZIP, BMP, druk), podłączony w `js/office.js`; nie zmieniać w aplikacji
+- `js/kapi-office.js`: wspólny moduł CappyOffice (DOCX, PDF, PPTX, XLSX, ZIP, BMP, druk), podłączony w `js/office.js`; nie zmieniać w aplikacji
 - `js/model.js`: projekt (graf albo automat), sąsiedztwo, historia
 - `js/render.js`: rysowanie wierzchołków, stanów, krawędzi prostych, łukowych i pętli, stany algorytmu, SVG
 - `js/algos.js`: 14 algorytmów jako listy klatek (pseudokod, kolory, struktury danych)
@@ -119,7 +119,7 @@ Czysty JavaScript bez bibliotek i bez kroku budowania.
   - eksporty i importy w obie strony;
   - LibreOffice
 - `tools/safe-test.js`: spreparowany plik, import, autozapis, ustawienia i adres niczego nie uruchamiają w aplikacji ani w eksportach, a zwykłe pliki otwierają się bez zmian (`node tools/safe-test.js`, bez bibliotek, potrzebny Chrome lub Edge)
-- `tools/bundle.js`: wersja w jednym pliku `dist/KapiSimGraph.html`
+- `tools/bundle.js`: wersja w jednym pliku `dist/CappySimGraph.html`
 
 ```
 pip install playwright pypdf python-docx python-pptx

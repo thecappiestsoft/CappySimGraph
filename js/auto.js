@@ -1,4 +1,4 @@
-/* KapiSimGraph · automaty: DFA i NFA (z ε), symulacja słowa, testy, NFA → DFA, minimalizacja, uzupełnianie, wyrażenie regularne → NFA,
+/* CappySimGraph · automaty: DFA i NFA (z ε), symulacja słowa, testy, NFA → DFA, minimalizacja, uzupełnianie, wyrażenie regularne → NFA,
    lista akceptowanych słów, tabela przejść oraz maszyna Turinga. */
 'use strict';
 (function () {

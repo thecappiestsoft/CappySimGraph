@@ -1,4 +1,4 @@
-/* KapiSimGraph · eksporty (PNG, SVG, PDF, Word, PowerPoint, DOT, GraphML, JFLAP, lista krawędzi, macierz CSV, Markdown, JSON),
+/* CappySimGraph · eksporty (PNG, SVG, PDF, Word, PowerPoint, DOT, GraphML, JFLAP, lista krawędzi, macierz CSV, Markdown, JSON),
    importy (te same formaty tekstowe) i druk */
 'use strict';
 (function () {
@@ -67,7 +67,7 @@ IO.fromGraphML = src => {
   P.weighted = anyW; if (!pos) KG.layout(P.nodes.length <= 12 ? 'circle' : 'force', P); KG.P = keep; return P;
 };
 IO.toJFF = (P = KG.P) => {
-  const tm = P.kind === 'tm'; const idx = new Map(P.nodes.map((n, i) => [n.id, i])); let s = `<?xml version="1.0" encoding="UTF-8" standalone="no"?><!--Created with KapiSimGraph (CappySoft.pl)--><structure>\n\t<type>${tm ? 'turing' : 'fa'}</type>\n\t<automaton>\n`;
+  const tm = P.kind === 'tm'; const idx = new Map(P.nodes.map((n, i) => [n.id, i])); let s = `<?xml version="1.0" encoding="UTF-8" standalone="no"?><!--Created with CappySimGraph (CappySoft.pl)--><structure>\n\t<type>${tm ? 'turing' : 'fa'}</type>\n\t<automaton>\n`;
   P.nodes.forEach((n, i) => { s += `\t\t<state id="${i}" name="${xesc(n.label)}">\n\t\t\t<x>${xesc(n.x)}</x>\n\t\t\t<y>${xesc(n.y)}</y>\n${n.start ? '\t\t\t<initial/>\n' : ''}${n.accept ? '\t\t\t<final/>\n' : ''}\t\t</state>\n`; });
   P.edges.forEach(e => { if (tm) AU().tmRules(e).forEach(r => { const b = x => (x === '_' ? '' : xesc(x)); s += `\t\t<transition>\n\t\t\t<from>${idx.get(e.a)}</from>\n\t\t\t<to>${idx.get(e.b)}</to>\n\t\t\t<read>${b(r.r)}</read>\n\t\t\t<write>${b(r.w)}</write>\n\t\t\t<move>${r.m < 0 ? 'L' : r.m > 0 ? 'R' : 'S'}</move>\n\t\t</transition>\n`; }); else AU().syms(e).forEach(sym => { s += `\t\t<transition>\n\t\t\t<from>${idx.get(e.a)}</from>\n\t\t\t<to>${idx.get(e.b)}</to>\n\t\t\t<read>${xesc(sym)}</read>\n\t\t</transition>\n`; }); });
   return s + '\t</automaton>\n</structure>\n';
@@ -101,7 +101,7 @@ IO.toMarkdown = () => { const R = IO.reportData(); const P = KG.P; let s = `# ${
   else { s += `Σ = {${md(R.alphabet.join(', '))}}\n\n## ${R.tableTitle}\n\n${mdT(R.table)}`; if (R.words.length) s += `\n## ${t('Testy słów', 'Word tests')}\n\n${mdT({ head: [t('słowo', 'word'), t('oczekiwane', 'expected'), t('wynik', 'result')], rows: R.words })}`; if (R.accepted.length) s += `\n${t('Przykładowe akceptowane słowa', 'Sample accepted words')}: ${md(R.accepted.join(', '))}\n`; }
   return s + `\n---\nKapiSimGraph · © 2026 CappySoft.pl\n`; };
 const png = async (svg, scale = 2) => { const c = await O().svgToCanvas(svg, scale); return { png: await O().pngBytes(c), w: c.width / scale, h: c.height / scale }; };
-IO.toDocx = async (o = {}) => { const R = IO.reportData(); const P = KG.P; const B = [{ k: 'h1', text: P.title }, { k: 'p', text: `KapiSimGraph · ${new Date().toLocaleDateString(KG.lang === 'en' ? 'en-GB' : 'pl-PL')}` }];
+IO.toDocx = async (o = {}) => { const R = IO.reportData(); const P = KG.P; const B = [{ k: 'h1', text: P.title }, { k: 'p', text: `CappySimGraph · ${new Date().toLocaleDateString(KG.lang === 'en' ? 'en-GB' : 'pl-PL')}` }];
   const im = await png(KG.svg({ mono: o.mono, frame: R.fr })); B.push({ k: 'img', png: im.png, w: im.w, h: im.h }); if (R.fr && R.fr.msg) B.push({ k: 'note', text: R.fr.msg });
   if (R.kind === 'graph') { B.push({ k: 'p', text: `${P.directed ? t('Graf skierowany', 'Directed graph') : t('Graf nieskierowany', 'Undirected graph')}${P.weighted ? ', ' + t('ważony', 'weighted') : ''}: n = ${R.props.n}, m = ${R.props.m}, ${R.props.connected ? t('spójny', 'connected') : t('niespójny', 'disconnected')}${R.props.tree ? ', ' + t('drzewo', 'tree') : ''}${R.props.bip ? ', ' + t('dwudzielny', 'bipartite') : ''}.` }); if (R.table.rows.length <= 16) { B.push({ k: 'h2', text: R.tableTitle }); B.push({ k: 'table', rows: [R.table.head, ...R.table.rows].map(r => r.map(String)), head: true }); } if (R.meta && R.meta.result) { B.push({ k: 'h2', text: t('Wynik algorytmu', 'Algorithm result') + (R.algo ? ': ' + R.algo.name() : '') }); B.push({ k: 'p', text: R.meta.result }); if (R.algo) R.algo.code().forEach(l => B.push({ k: 'li', text: l.trim() })); } }
   else { B.push({ k: 'p', text: 'Σ = {' + R.alphabet.join(', ') + '}' }); B.push({ k: 'h2', text: R.tableTitle }); B.push({ k: 'table', rows: [R.table.head, ...R.table.rows].map(r => r.map(String)), head: true }); if (R.words.length) { B.push({ k: 'h2', text: t('Testy słów', 'Word tests') }); B.push({ k: 'table', rows: [[t('słowo', 'word'), t('oczekiwane', 'expected'), t('wynik', 'result')], ...R.words], head: true }); } if (R.accepted.length) B.push({ k: 'p', text: t('Przykładowe akceptowane słowa: ', 'Sample accepted words: ') + R.accepted.join(', ') }); }
@@ -114,7 +114,7 @@ IO.groups = () => ({ proj: t('Projekt', 'Project'), img: t('Obrazy', 'Images'), 
 IO.formats = () => {
   const nm = safeName(KG.P.title); const so = o => ({ mono: o.mono, title: o.title ? KG.P.title : '', frame: o.frame && KG.player.frame() }); const auto = KG.isAuto();
   const L = [
-    { id: 'ksg', grp: 'proj', icon: '🦫', name: t('Projekt KapiSimGraph', 'KapiSimGraph project'), ext: KG.EXT, run: () => KG.app.save() },
+    { id: 'ksg', grp: 'proj', icon: '🦫', name: t('Projekt CappySimGraph', 'CappySimGraph project'), ext: KG.EXT, run: () => KG.app.save() },
     { id: 'png', grp: 'img', icon: '🖼️', name: 'PNG', ext: '.png', opts: ['scale', 'title', 'mono'], run: async o => download(`${nm}.png`, await O().blob(await O().svgToCanvas(KG.svg(so(o)), o.scale || 2), 'image/png')) },
     { id: 'svg', grp: 'img', icon: '✒️', name: t('SVG (wektor)', 'SVG (vector)'), ext: '.svg', opts: ['title', 'mono'], run: o => download(`${nm}.svg`, KG.svg(so(o)), 'image/svg+xml') },
     { id: 'pdf', grp: 'doc', icon: '📕', name: 'PDF', ext: '.pdf', opts: ['title', 'mono'], run: async o => { const R = IO.reportData(); const cs = [await O().svgToCanvas(KG.svg(so(o)), 2)]; if (R.table.rows.length) cs.push(await O().svgToCanvas(IO.tableSVG(R.table, o), 2)); download(`${nm}.pdf`, await O().pdf(cs, { title: KG.P.title })); } },
@@ -129,7 +129,7 @@ IO.formats = () => {
 };
 
 /* ============ otwieranie ============ */
-IO.accept = [KG.EXT, '.kapisimgraph', '.json', '.txt', '.dot', '.gv', '.graphml', '.jff', '.csv'].join(',');
+IO.accept = [KG.EXT, '.cappysimgraph', '.KapiSimGraph', '.kapisimgraph', '.json', '.txt', '.dot', '.gv', '.graphml', '.jff', '.csv'].join(',');
 IO.openFile = async file => {
   const n = (file.name || '').toLowerCase();
   try { const txt = await readFileAs(file, 'text'); let P;

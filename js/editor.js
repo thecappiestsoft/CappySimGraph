@@ -1,4 +1,4 @@
-/* KapiSimGraph · edytor: narzędzia (zaznacz, wierzchołek, krawędź, gumka), przesuwanie, krawędzie przeciąganiem, edycja etykiet w miejscu */
+/* CappySimGraph · edytor: narzędzia (zaznacz, wierzchołek, krawędź, gumka), przesuwanie, krawędzie przeciąganiem, edycja etykiet w miejscu */
 'use strict';
 (function () {
 const { t, $, clamp, uid, deep } = KG;

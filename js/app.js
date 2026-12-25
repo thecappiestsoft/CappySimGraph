@@ -1,4 +1,4 @@
-/* KapiSimGraph · aplikacja: start, zapis i odczyt .KapiSimGraph, autozapis, ostatnie projekty, język, motyw */
+/* CappySimGraph · aplikacja: start, zapis i odczyt .CappySimGraph, autozapis, ostatnie projekty, język, motyw */
 'use strict';
 (function () {
 const { t, $ } = KG;
@@ -21,15 +21,15 @@ APP.loadProject = (obj, name) => {
   KG.player.clear(true); const nf = !obj.view; KG.P = obj; KG.clearHist(); KG.ed.sel.clear(); KG.ui._words = null; KG.render(); if (nf) setTimeout(() => KG.ed.fit(), 30);
   APP.autosave(); APP.addRecent(); if (name) KG.ui.toast('📂 ' + t('Otwarto', 'Opened') + ': ' + name);
 };
-const serialize = () => JSON.stringify(Object.assign({}, KG.P, { format: KG.FORMAT, version: KG.VERSION, app: 'KapiSimGraph 1.0 – CappySoft.pl', modified: new Date().toISOString() }));
+const serialize = () => JSON.stringify(Object.assign({}, KG.P, { format: KG.FORMAT, version: KG.VERSION, app: 'CappySimGraph 1.0 – CappySoft.pl', modified: new Date().toISOString() }));
 APP.serialize = serialize;
 APP.save = async (asNew) => {
   const data = serialize(); const name = KG.safeName(KG.P.title) + KG.EXT;
-  if (window.showSaveFilePicker) { try { if (!APP.handle || asNew) APP.handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'KapiSimGraph', accept: { 'application/json': [KG.EXT] } }] }); const w = await APP.handle.createWritable(); await w.write(data); await w.close(); KG.ui.toast('💾 ' + t('Zapisano', 'Saved') + ': ' + APP.handle.name); APP.addRecent(); return; } catch (e) { if (e && e.name === 'AbortError') return; APP.handle = null; } }
+  if (window.showSaveFilePicker) { try { if (!APP.handle || asNew) APP.handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'CappySimGraph', accept: { 'application/json': [KG.EXT] } }] }); const w = await APP.handle.createWritable(); await w.write(data); await w.close(); KG.ui.toast('💾 ' + t('Zapisano', 'Saved') + ': ' + APP.handle.name); APP.addRecent(); return; } catch (e) { if (e && e.name === 'AbortError') return; APP.handle = null; } }
   KG.download(name, data, 'application/json'); APP.addRecent(); KG.ui.toast('💾 ' + t('Pobrano plik', 'Downloaded') + ': ' + name);
 };
 APP.open = async () => {
-  if (window.showOpenFilePicker) { try { const [h] = await showOpenFilePicker({ types: [{ description: 'KapiSimGraph', accept: { 'application/octet-stream': KG.io.accept.split(',') } }] }); const f = await h.getFile(); if (/\.kapisimgraph$/i.test(f.name)) APP.handle = h; await KG.io.openFile(f); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (window.showOpenFilePicker) { try { const [h] = await showOpenFilePicker({ types: [{ description: 'CappySimGraph', accept: { 'application/octet-stream': KG.io.accept.split(',') } }] }); const f = await h.getFile(); if (/\.(?:cappy|kapi)simgraph$/i.test(f.name)) APP.handle = h; await KG.io.openFile(f); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   const i = document.createElement('input'); i.type = 'file'; i.accept = KG.io.accept; i.onchange = () => { if (i.files[0]) KG.io.openFile(i.files[0]); }; i.click();
 };
 let saveT = 0;
