@@ -144,3 +144,7 @@ python tools/test.py
 ## Licencja
 
 Kod: [MIT](LICENSE). © 2026 [CappySoft.pl](https://cappysoft.pl)
+
+## Dostępność
+
+Stan dostępności (WCAG 2.2 AA) opisuje [DOSTEPNOSC.md](DOSTEPNOSC.md).
