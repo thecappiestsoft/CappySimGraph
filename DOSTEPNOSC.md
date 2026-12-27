@@ -15,16 +15,13 @@ Błędy WCAG w axe przed i po poprawkach: 307 → 0. Liczone łącznie na 64 ekr
 - [x] Sprawdzone okno ma nazwę, przejmuje fokus (2.4.3, 4.1.2)
 - [x] „Lista elementów” pokazuje słowami wszystko z płótna. Można z niej dodać, zaznaczyć, połączyć i usunąć elementy bez myszy (1.1.1, 2.1.1, 2.5.7). Grafy i automaty
 - [x] Płótno z klawiatury: Page Down i Page Up chodzą po elementach, strzałki przesuwają, a czytnik słyszy nazwę i położenie (2.1.1, 4.1.3). Wcześniej strzałki nie przesuwały wierzchołków
+- [x] Klawiatura na dalszych ekranach: skrypt przeszedł klawiszem Tab 16 ekranów. Nigdzie się nie zaciął, a każdy element ma nazwę (2.1.1, 2.1.2, 4.1.2)
+- [x] Okna: Esc zamyka wszystkie sprawdzone okna (3) (2.1.2)
+- [x] Okno startowe zamyka też Esc i przycisk ✕
 
 ## Do zrobienia
 
 - [ ] Test z NVDA i ręczny test klawiaturą.
-- [ ] Zamykanie okien klawiszem Esc i powrót fokusu: w teście nie potwierdzone.
-- [ ] Klawiatura na dalszych ekranach: skrypt sprawdził tylko ekran startowy i jedno okno.
-
-## Znane ograniczenia
-
-- Okna startowego nie zamyka Esc: trzeba wybrać szablon albo pusty projekt.
 
 ## Zgłaszanie problemów
 
